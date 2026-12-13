@@ -1,0 +1,44 @@
+---
+import Base, { BRAND } from '../layouts/Base.astro';
+const posts = (Object.values(import.meta.glob('./statti/*.astro', { eager: true })) as any[])
+  .filter((p) => p.meta).sort((a, b) => b.meta.date.localeCompare(a.meta.date)).slice(0, 5);
+---
+<Base title={`${BRAND}: онлайн-тренери і нутриціологи в одному застосунку`} description="Знайдіть онлайн-тренера або нутриціолога, порахуйте свою норму калорій безкоштовно. Для тренерів: програми, харчування й оплата від клієнтів в одному місці.">
+  <section class="hero wrap">
+    <h1>Тренування і харчування з живим тренером, у телефоні</h1>
+    <p class="lead">{BRAND} поєднує онлайн-тренерів і нутриціологів з людьми, які хочуть результату. Програма, меню і підтримка щотижня в одному застосунку.</p>
+    <p style="display:flex;gap:12px;flex-wrap:wrap">
+      <a class="btn" href="/pidbir-trenera/">Шукаю тренера</a>
+      <a class="btn ghost" href="/dlia-treneriv/">Я тренер</a>
+    </p>
+  </section>
+
+  <section class="wrap">
+    <div class="grid">
+      <a class="card" href="/kalkuliator-kalorii/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">Калькулятор калорій</h3>
+        <p class="muted">Скільки калорій і білка вам потрібно на день, щоб схуднути чи набрати м'язи. Безкоштовно, за 30 секунд.</p>
+        <span style="color:var(--acc)">Порахувати →</span>
+      </a>
+      <a class="card" href="/pidbir-trenera/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">Підбір тренера</h3>
+        <p class="muted">Розкажіть про свою мету, і ми порадимо тренера або нутриціолога, який працює онлайн.</p>
+        <span style="color:var(--acc)">Залишити заявку →</span>
+      </a>
+      <a class="card" href="/dlia-treneriv/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">Для тренерів</h3>
+        <p class="muted">Програми, план харчування з КБЖВ і оплата від клієнтів замість Excel, Word і десятка чатів.</p>
+        <span style="color:var(--acc)">3 місяці безкоштовно →</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Корисне читати</h2>
+    <ul>
+      {posts.map((p) => <li><a href={p.url.replace(/\/*$/, '/')}>{p.meta.title}</a></li>)}
+      <li><a href="/kalkuliator-kalorii/">Калькулятор калорій: скільки потрібно на день, щоб схуднути</a></li>
+    </ul>
+    <p><a href="/statti/">Усі статті →</a></p>
+  </section>
+</Base>

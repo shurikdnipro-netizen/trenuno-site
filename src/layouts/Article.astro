@@ -1,0 +1,23 @@
+---
+// Каркас статті: заголовок, мітка аудиторії, один заклик у кінці, розмітка для Google.
+import Base from './Base.astro';
+import Cta from '../components/Cta.astro';
+interface Props {
+  meta: { title: string; description: string; date: string };
+  audience: 'trainer' | 'client';
+  minutes: number;
+}
+const { meta, audience, minutes } = Astro.props;
+---
+<Base title={meta.title} description={meta.description} type="article">
+  <article class="wrap narrow">
+    <p class="muted" style="margin-bottom:0">{audience === 'trainer' ? 'Для тренерів' : 'Харчування і тренування'} · {minutes} хв читання</p>
+    <h1>{meta.title}</h1>
+    <slot />
+    <Cta audience={audience} />
+  </article>
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'Article',
+    headline: meta.title, description: meta.description, datePublished: meta.date, inLanguage: 'uk',
+  })} />
+</Base>

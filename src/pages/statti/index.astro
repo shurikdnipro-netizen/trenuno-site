@@ -1,0 +1,18 @@
+---
+import Base from '../../layouts/Base.astro';
+const pages = Object.values(import.meta.glob('./*.astro', { eager: true })) as any[];
+const posts = pages
+  .filter((p) => p.meta)
+  .sort((a, b) => b.meta.date.localeCompare(a.meta.date));
+---
+<Base title="Статті про тренування, харчування і роботу онлайн-тренера" description="Корисні статті для тих, хто хоче схуднути чи набрати форму, і для тренерів, які працюють з клієнтами онлайн.">
+  <section class="wrap narrow">
+    <h1>Статті</h1>
+    {posts.map((p) => (
+      <a class="card" href={p.url ? p.url.replace(/\/*$/, '/') : '#'} style="display:block;text-decoration:none;color:inherit;margin-bottom:14px">
+        <h3 style="margin:0 0 6px">{p.meta.title}</h3>
+        <p class="muted" style="margin:0">{p.meta.description}</p>
+      </a>
+    ))}
+  </section>
+</Base>

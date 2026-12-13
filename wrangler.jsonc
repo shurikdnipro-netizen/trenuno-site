@@ -1,0 +1,9 @@
+{
+  // Cloudflare Worker "trenuno": віддає зібраний сайт з папки dist
+  "name": "trenuno",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}

@@ -1,0 +1,20 @@
+---
+// Один заклик у кінці статті чи інструмента. Аудиторія: 'trainer' або 'client'.
+import { TRAINER_FORM_URL, CLIENT_FORM_URL } from '../config';
+interface Props { audience: 'trainer' | 'client'; }
+const { audience } = Astro.props;
+---
+{audience === 'trainer' ? (
+  <aside class="cta">
+    <h3>Ведіть клієнтів у Trenuno: 3 місяці безкоштовно</h3>
+    <p>Програми тренувань, план харчування з підрахунком КБЖВ і оплата від клієнтів в одному застосунку. Ми набираємо перших тренерів у бету.</p>
+    <a class="btn" href={TRAINER_FORM_URL}>Хочу в бету</a>
+    <a class="btn ghost" href="/dlia-treneriv/" style="margin-left:8px">Детальніше</a>
+  </aside>
+) : (
+  <aside class="cta">
+    <h3>Хочете план від живого тренера?</h3>
+    <p>Калькулятор дає середню цифру. Тренер складе план під ваш графік, смаки й здоров'я і буде на зв'язку щотижня. Залиште заявку, і ми підберемо тренера.</p>
+    <a class="btn" href={CLIENT_FORM_URL}>Підібрати тренера</a>
+  </aside>
+)}

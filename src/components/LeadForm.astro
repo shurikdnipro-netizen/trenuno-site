@@ -1,0 +1,55 @@
+---
+import { FORM_ACTION } from '../config';
+interface Props { audience: 'trainer' | 'client'; }
+const { audience } = Astro.props;
+const isTrainer = audience === 'trainer';
+---
+<form class="card lead-form" id="zaiavka" method="post" action={FORM_ACTION || undefined} data-endpoint={FORM_ACTION}>
+  <input type="hidden" name="Хто" value={isTrainer ? 'Тренер (заявка в бету)' : 'Клієнт (підбір тренера)'} />
+  <input type="hidden" name="_subject" value={isTrainer ? 'Trenuno: нова заявка від тренера' : 'Trenuno: нова заявка на підбір тренера'} />
+  <input type="hidden" name="_template" value="table" />
+  <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
+  <div class="grid">
+    <div><label for={`n-${audience}`}>Ім'я</label><input id={`n-${audience}`} name="Ім'я" required autocomplete="name" /></div>
+    <div><label for={`c-${audience}`}>Telegram або телефон</label><input id={`c-${audience}`} name="Контакт" required /></div>
+    {isTrainer ? (
+      <div><label for="ig">Instagram (необов'язково)</label><input id="ig" name="Instagram" placeholder="@nickname" /></div>
+    ) : (
+      <div><label for="goal">Мета</label>
+        <select id="goal" name="Мета">
+          <option>Схуднути</option><option>Набрати м'язи</option><option>Підтримати форму</option><option>Відновитися після пологів</option><option>Інше</option>
+        </select>
+      </div>
+    )}
+  </div>
+  <p style="margin-bottom:0"><button class="btn" type="submit">{isTrainer ? 'Надіслати заявку' : 'Підібрати тренера'}</button></p>
+  <p class="done muted" hidden>Дякуємо! Ми напишемо вам протягом доби.</p>
+  <p class="err" hidden style="color:var(--acc)">Не вдалося надіслати. Спробуйте ще раз за хвилину.</p>
+</form>
+<script>
+  // Надсилає заявку на пошту через FormSubmit без перезавантаження сторінки.
+  // Якщо адреса не задана (FORM_ACTION порожній), працює демо-режим.
+  document.querySelectorAll<HTMLFormElement>('form.lead-form').forEach((f) => {
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const done = f.querySelector<HTMLElement>('.done')!, err = f.querySelector<HTMLElement>('.err')!;
+      const btn = f.querySelector<HTMLButtonElement>('button')!;
+      err.hidden = true;
+      const url = f.dataset.endpoint;
+      if (!url) { done.hidden = false; return; }
+      btn.disabled = true;
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(f) });
+        const data = await r.json().catch(() => ({}));
+        // FormSubmit відповідає 200 навіть при помилці, тому дивимось на поле success
+        if (!r.ok || String(data.success) !== 'true') throw new Error(data.message || String(r.status));
+        done.hidden = false; f.reset();
+      } catch (ex) {
+        console.error('Форма не надіслана:', ex);
+        err.textContent = 'Не вдалося надіслати: ' + ((ex as Error).message || 'помилка мережі') + '. Напишіть нам на hello@trenuno.com.';
+        err.hidden = false;
+      }
+      finally { btn.disabled = false; }
+    });
+  });
+</script>

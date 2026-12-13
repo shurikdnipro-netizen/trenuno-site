@@ -1,0 +1,125 @@
+---
+// Спільний каркас усіх сторінок: шапка, підвал, стилі, SEO-теги.
+// Назва бренду в одному місці — легко замінити.
+export const BRAND = 'Trenuno';
+
+interface Props {
+  title: string;
+  description: string;
+  type?: 'website' | 'article';
+}
+const { title, description, type = 'website' } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
+---
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content="uk_UA" />
+    <meta name="color-scheme" content="light dark" />
+    <slot name="head" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap row">
+        <a href="/" class="logo" aria-label={`${BRAND}, на головну`}>
+          <img src="/favicon.svg" alt="" width="28" height="28" />
+          <span>{BRAND}</span>
+        </a>
+        <nav>
+          <a href="/kalkuliator-kalorii/">Калькулятор калорій</a>
+          <a href="/statti/">Статті</a>
+          <a href="/dlia-treneriv/" class="btn small">Для тренерів</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="foot">
+      <div class="wrap">
+        <p><strong>{BRAND}</strong>: платформа для онлайн-тренерів і нутриціологів. Програми, харчування й оплата в одному місці.</p>
+        <p class="links">
+          <a href="/dlia-treneriv/">Для тренерів</a>
+          <a href="/kalkuliator-kalorii/">Калькулятор калорій</a>
+          <a href="/statti/">Статті</a>
+        </p>
+        <p class="muted">Матеріали сайту мають інформаційний характер і не замінюють консультацію лікаря.</p>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#ffffff, #150d14);
+    --ink: light-dark(#26131f, #f6edf2);
+    --mut: light-dark(#76606d, #b9a5b1);
+    --acc: light-dark(#d92f62, #ff5c8a);
+    --acc2: light-dark(#fff0ea, #2a1820);
+    --card: light-dark(#fbf6f8, #1f141c);
+    --line: light-dark(#ecdfe5, #3a2833);
+    --ok: light-dark(#18805a, #4fd39a);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--acc); }
+  img { max-width: 100%; height: auto; }
+  h1, h2, h3 { line-height: 1.2; margin: 1.4em 0 .5em; }
+  h1 { font-size: clamp(30px, 5vw, 46px); margin-top: .4em; }
+  h2 { font-size: clamp(23px, 3.4vw, 30px); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  .narrow { max-width: 740px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .muted { color: var(--mut); }
+  .top { border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 10; }
+  .top .row { min-height: 64px; flex-wrap: wrap; }
+  .logo { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 20px; color: var(--ink); text-decoration: none; }
+  nav { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  nav a { color: var(--ink); text-decoration: none; font-size: 15px; }
+  nav a:hover { color: var(--acc); }
+  .btn {
+    display: inline-block; background: var(--acc); color: #fff !important; text-decoration: none;
+    padding: 13px 22px; border-radius: 12px; font-weight: 600; border: 0; cursor: pointer; font-size: 16px;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn.small { padding: 8px 14px; font-size: 14px; }
+  .btn.ghost { background: transparent; color: var(--acc) !important; border: 1.5px solid var(--acc); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .hero { padding-block: 56px 32px; }
+  .lead { font-size: 20px; color: var(--mut); max-width: 640px; }
+  .cta {
+    background: var(--acc2); border: 1px solid var(--line); border-radius: 16px;
+    padding: 24px; margin: 32px 0;
+  }
+  .cta h3 { margin-top: 0; }
+  section { padding-block: 24px; }
+  .foot { border-top: 1px solid var(--line); margin-top: 64px; padding: 28px 0; font-size: 15px; }
+  .foot .links { display: flex; gap: 18px; flex-wrap: wrap; }
+  input, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  label { display: block; font-size: 14px; color: var(--mut); margin-bottom: 4px; }
+  article li { margin: .3em 0; }
+</style>
+<style is:global>
+  article table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 15px; display: block; overflow-x: auto; }
+  article th, article td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  article th { background: var(--card); }
+</style>
