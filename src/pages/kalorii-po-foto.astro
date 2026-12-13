@@ -1,0 +1,257 @@
+---
+import Base from '../layouts/Base.astro';
+import QRCode from 'qrcode';
+import { FORM_ACTION, TRAINER_FORM_URL, CLIENT_FORM_URL } from '../config';
+
+const pageUrl = new URL('/kalorii-po-foto/', Astro.site).href;
+// QR-код малюється під час збірки, тож на сайті це просто картинка без зовнішніх сервісів.
+const qrSvg = await QRCode.toString(pageUrl, { type: 'svg', margin: 1, color: { dark: '#26131f', light: '#ffffff' } });
+---
+<Base title="Калорії по фото їжі: безкоштовне розпізнавання страв" description="Сфотографуйте тарілку, і штучний інтелект покаже страву, вагу порції, калорії, білки, жири й вуглеводи. Розуміє українські страви: борщ, вареники, деруни. Безкоштовно, 3 фото на день.">
+  <article class="wrap narrow">
+    <h1>Калорії по фото їжі</h1>
+    <p class="lead">Сфотографуйте тарілку, і за кілька секунд побачите, що на ній, скільки це важить і скільки тут калорій, білків, жирів і вуглеводів. Розуміє українські страви.</p>
+
+    <p class="trainer-note card">
+      <strong>Ви тренер або нутриціолог?</strong> Так ваші клієнти будуть звітувати про харчування в Trenuno: фото замість щоденника, а ви одразу бачите КБЖВ. Спробуйте на своїй тарілці.
+    </p>
+
+    <section class="card upl" id="sprobuvaty">
+      <div class="upl-row">
+        <div class="upl-main">
+          <h2 style="margin-top:0">Спробуйте зараз</h2>
+          <p class="muted only-phone">Натисніть кнопку, відкриється камера. Сфотографуйте страву зверху, щоб було видно всю тарілку.</p>
+          <p class="muted only-desk">Завантажте фото їжі з комп'ютера. Або наведіть камеру телефона на QR-код і сфотографуйте свою тарілку прямо з телефона.</p>
+          <p class="btns">
+            <label class="btn only-phone">📷 Сфотографувати страву<input id="cam" type="file" accept="image/*" capture="environment" hidden /></label>
+            <label class="btn ghost only-phone">Вибрати з галереї<input id="gal" type="file" accept="image/*" hidden /></label>
+            <label class="btn only-desk">Завантажити фото<input id="desk" type="file" accept="image/*" hidden /></label>
+          </p>
+          <p class="muted small">Безкоштовно, до 3 фото на день. Фото не зберігаємо: воно лише розпізнається і видаляється.</p>
+        </div>
+        <div class="qr only-desk" aria-label="QR-код, щоб відкрити сторінку на телефоні">
+          <Fragment set:html={qrSvg} />
+          <p class="muted small">Відкрити на телефоні</p>
+        </div>
+      </div>
+
+      <div id="status" class="status" hidden>
+        <img id="preview" alt="Ваше фото" />
+        <p id="status-text">Розпізнаємо страву…</p>
+      </div>
+      <p id="error" class="err" hidden></p>
+    </section>
+
+    <section id="result" class="card result" hidden aria-live="polite">
+      <p class="muted" style="margin-top:0" id="res-label">Результат</p>
+      <p class="big"><span id="res-kcal"></span> ккал</p>
+      <div class="macros">
+        <div><span id="res-p"></span><small>білки, г</small></div>
+        <div><span id="res-f"></span><small>жири, г</small></div>
+        <div><span id="res-c"></span><small>вуглеводи, г</small></div>
+      </div>
+      <table>
+        <thead><tr><th>Страва</th><th>Порція</th><th>Ккал</th><th>Б / Ж / В, г</th></tr></thead>
+        <tbody id="res-rows"></tbody>
+      </table>
+      <p id="res-note" class="tip"></p>
+      <p class="muted small" style="margin-bottom:0">Це оцінка по фото, похибка зазвичай 10–25%: вагу порції і кількість олії на око точно не видно. Для точного обліку зважуйте їжу.</p>
+      <p id="res-left" class="muted small"></p>
+    </section>
+
+    <section class="card fb" id="vidhuk">
+      <h3 style="margin-top:0">Питання до тренерів: чи було б це корисно вашим клієнтам?</h3>
+      <form id="fb-form">
+        <input type="hidden" name="_subject" value="Trenuno: відгук про калорії по фото" />
+        <input type="hidden" name="_template" value="table" />
+        <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
+        <p class="choice">
+          <label><input type="radio" name="Корисно клієнтам" value="Так" required /> Так, корисно</label>
+          <label><input type="radio" name="Корисно клієнтам" value="Можливо" /> Можливо</label>
+          <label><input type="radio" name="Корисно клієнтам" value="Ні" /> Ні</label>
+        </p>
+        <label for="fb-c">Що б ви додали чи змінили? (необов'язково)</label>
+        <textarea id="fb-c" name="Коментар" rows="3"></textarea>
+        <label for="fb-k" style="margin-top:10px">Telegram або телефон, якщо хочете, щоб ми написали (необов'язково)</label>
+        <input id="fb-k" name="Контакт" />
+        <input type="hidden" name="Результат розпізнавання" id="fb-res" value="" />
+        <p style="margin-bottom:0"><button class="btn" type="submit">Надіслати</button></p>
+        <p class="done muted" hidden>Дякуємо! Ваша відповідь дуже допоможе зробити застосунок кращим.</p>
+        <p class="err" hidden></p>
+      </form>
+    </section>
+
+    <aside class="cta">
+      <h3>Для тренерів: ведіть клієнтів у Trenuno, 3 місяці безкоштовно</h3>
+      <p>Програми тренувань, план харчування з КБЖВ, звіти клієнтів з фото їжі й оплата в одному застосунку. Ми набираємо перших тренерів у бету.</p>
+      <a class="btn" href={TRAINER_FORM_URL}>Хочу в бету</a>
+    </aside>
+    <aside class="cta">
+      <h3>Хочете, щоб ваше харчування перевіряв живий тренер?</h3>
+      <p>Фото показує цифри, а тренер підкаже, що змінити, складе план під ваші смаки й мету і буде на зв'язку щотижня.</p>
+      <a class="btn" href={CLIENT_FORM_URL}>Підібрати тренера</a>
+    </aside>
+
+    <h2>Як це працюватиме у ваших клієнтів</h2>
+    <ol>
+      <li>Клієнт фотографує кожен прийом їжі в застосунку Trenuno, прямо з телефона. Нічого не треба зважувати чи шукати в базі продуктів.</li>
+      <li>Застосунок розпізнає страви, оцінює порцію і рахує калорії, білки, жири й вуглеводи.</li>
+      <li>Клієнт бачить, скільки ще лишилось до його норми на день.</li>
+      <li>Тренер бачить щоденник клієнта з фото і цифрами, порівнює з планом харчування і пише коментар, якщо щось не так.</li>
+    </ol>
+    <p>Для клієнта це кілька секунд замість заповнення таблиці. Для тренера це чесна картина харчування, а не «я майже все їв(ла) за планом».</p>
+
+    <h2>Приклад результату</h2>
+    <p>Так виглядає результат для обіду з борщем, пампушкою і сметаною:</p>
+    <table>
+      <thead><tr><th>Страва</th><th>Порція</th><th>Ккал</th><th>Б / Ж / В, г</th></tr></thead>
+      <tbody>
+        <tr><td>Борщ з м'ясом</td><td>350 г</td><td>210</td><td>11 / 9 / 21</td></tr>
+        <tr><td>Сметана 15%</td><td>20 г</td><td>32</td><td>1 / 3 / 1</td></tr>
+        <tr><td>Пампушка з часником</td><td>60 г</td><td>190</td><td>5 / 6 / 29</td></tr>
+        <tr><td><strong>Разом</strong></td><td>430 г</td><td><strong>432</strong></td><td>17 / 18 / 51</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Як зробити гарне фото</h2>
+    <ul>
+      <li>Фотографуйте зверху або під кутом, щоб було видно всю тарілку.</li>
+      <li>Не обрізайте край тарілки: за її розміром оцінюється порція.</li>
+      <li>Якщо поруч ложка чи виделка, оцінка ваги буде точнішою.</li>
+      <li>Одна тарілка на фото краще, ніж весь стіл.</li>
+    </ul>
+    <p>Хочете знати свою норму на день? Скористайтеся <a href="/kalkuliator-kalorii/">калькулятором калорій</a> і <a href="/kalkuliator-bilka/">калькулятором білка</a>.</p>
+  </article>
+
+  <script define:vars={{ FORM_ACTION }}>
+    window.__FB_ACTION = FORM_ACTION;
+  </script>
+  <script>
+    const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+    const status = $('status'), statusText = $('status-text'), errEl = $('error'), result = $('result');
+    const preview = $<HTMLImageElement>('preview');
+    let busy = false;
+
+    // Зменшуємо фото до 1024 px у телефоні: швидше відправляється і дешевше розпізнається.
+    async function shrink(file: File): Promise<{ data: string; url: string }> {
+      const img = new Image();
+      const src = URL.createObjectURL(file);
+      img.src = src;
+      await img.decode();
+      const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * scale);
+      c.height = Math.round(img.naturalHeight * scale);
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(src);
+      const url = c.toDataURL('image/jpeg', 0.85);
+      return { data: url.split(',')[1], url };
+    }
+
+    const td = (t: string | number) => { const el = document.createElement('td'); el.textContent = String(t); return el; };
+
+    async function handle(file?: File) {
+      if (!file || busy) return;
+      busy = true;
+      errEl.hidden = true; result.hidden = true;
+      status.hidden = false; statusText.textContent = 'Розпізнаємо страву…';
+      try {
+        let shrunk;
+        try { shrunk = await shrink(file); }
+        catch { throw new Error('Цей формат фото браузер не відкриває. Спробуйте звичайне фото JPG або зробіть скріншот.'); }
+        preview.src = shrunk.url;
+        status.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const r = await fetch('/api/photo-kcal', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ image: shrunk.data, mediaType: 'image/jpeg' }),
+        });
+        const data = await r.json().catch(() => ({ error: 'Сервер не відповів. Спробуйте ще раз.' }));
+        if (!r.ok) throw new Error(data.error || 'Щось пішло не так.');
+        if (!data.isFood) throw new Error('Схоже, на фото немає їжі. Спробуйте сфотографувати тарілку ближче.');
+
+        $('res-kcal').textContent = data.total.kcal;
+        $('res-p').textContent = data.total.protein;
+        $('res-f').textContent = data.total.fat;
+        $('res-c').textContent = data.total.carbs;
+        const rows = $('res-rows'); rows.replaceChildren();
+        for (const d of data.dishes) {
+          const tr = document.createElement('tr');
+          tr.append(td(d.name), td(`${d.grams} г`), td(d.kcal), td(`${d.protein} / ${d.fat} / ${d.carbs}`));
+          rows.append(tr);
+        }
+        $('res-note').textContent = data.note ? `💡 ${data.note}` : '';
+        $('res-left').textContent = data.left > 0 ? `Сьогодні можна спробувати ще ${data.left} фото.` : 'Це було останнє безкоштовне фото на сьогодні.';
+        ($('fb-res') as HTMLInputElement).value = data.dishes.map((d: any) => `${d.name} ${d.grams} г, ${d.kcal} ккал`).join('; ');
+        status.hidden = true;
+        result.hidden = false;
+        result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (e) {
+        status.hidden = true;
+        errEl.textContent = (e as Error).message || 'Помилка мережі. Спробуйте ще раз.';
+        errEl.hidden = false;
+      } finally {
+        busy = false;
+      }
+    }
+
+    for (const id of ['cam', 'gal', 'desk']) {
+      const input = $<HTMLInputElement>(id);
+      input.addEventListener('change', () => { handle(input.files?.[0]); input.value = ''; });
+    }
+
+    // Відгук тренера йде на пошту тим самим способом, що й заявки (FormSubmit).
+    const fb = $<HTMLFormElement>('fb-form');
+    fb.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const done = fb.querySelector<HTMLElement>('.done')!, err = fb.querySelector<HTMLElement>('.err')!;
+      const btn = fb.querySelector('button')!;
+      err.hidden = true; btn.disabled = true;
+      try {
+        const r = await fetch((window as any).__FB_ACTION, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(fb) });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || String(data.success) !== 'true') throw new Error(data.message || String(r.status));
+        done.hidden = false; fb.reset();
+      } catch (ex) {
+        err.textContent = 'Не вдалося надіслати: ' + ((ex as Error).message || 'помилка мережі') + '. Напишіть нам на hello@trenuno.com.';
+        err.hidden = false;
+      } finally { btn.disabled = false; }
+    });
+  </script>
+</Base>
+
+<style>
+  .trainer-note { font-size: 16px; }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btns label { cursor: pointer; }
+  .small { font-size: 14px; }
+  .upl-row { display: flex; gap: 24px; align-items: flex-start; }
+  .upl-main { flex: 1; }
+  .qr { width: 150px; text-align: center; flex-shrink: 0; }
+  .qr :global(svg) { width: 150px; height: 150px; border-radius: 8px; }
+  .only-phone { display: none; }
+  @media (pointer: coarse), (max-width: 640px) {
+    .only-phone { display: revert; }
+    label.only-phone { display: inline-block; }
+    .only-desk { display: none !important; }
+  }
+  .status[hidden] { display: none; }
+  .status { display: flex; gap: 14px; align-items: center; margin-top: 16px; }
+  .status img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; }
+  .status p { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .err { color: var(--acc); }
+  .result { margin-top: 18px; }
+  .big { font-size: 44px; font-weight: 700; margin: 0; color: var(--acc); }
+  .macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+  .macros div { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
+  .macros span { display: block; font-size: 24px; font-weight: 700; }
+  .macros small { color: var(--mut); }
+  .tip { background: var(--acc2); border-radius: 12px; padding: 10px 14px; }
+  .fb { margin-top: 18px; }
+  .choice { display: flex; gap: 18px; flex-wrap: wrap; }
+  .choice label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .choice input { width: auto; margin: 0; }
+  .fb textarea, .fb input:not([type=radio]) { width: 100%; }
+  .fb label[for] { display: block; margin-bottom: 4px; }
+</style>
