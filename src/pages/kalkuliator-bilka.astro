@@ -1,0 +1,93 @@
+---
+import Base from '../layouts/Base.astro';
+import Cta from '../components/Cta.astro';
+---
+<Base title="Норма білка на день: калькулятор для жінок і чоловіків" description="Безкоштовний калькулятор білка українською: скільки грамів білка потрібно на день для схуднення, набору м'язів чи підтримки ваги. Приклади продуктів і меню.">
+  <article class="wrap narrow">
+    <h1>Норма білка на день: калькулятор</h1>
+    <p class="lead">Вкажіть вагу, мету й активність, і калькулятор покаже, скільки грамів білка вам потрібно щодня та як розподілити його між прийомами їжі.</p>
+
+    <form id="pcalc" class="card">
+      <div class="grid">
+        <div><label for="pw">Вага, кг</label><input id="pw" type="number" inputmode="decimal" min="35" max="250" step="0.1" value="65" required /></div>
+        <div><label for="pgoal">Мета</label>
+          <select id="pgoal">
+            <option value="lose">Схуднути</option>
+            <option value="keep">Підтримати вагу</option>
+            <option value="gain">Набрати м'язи</option>
+          </select></div>
+        <div><label for="pact">Активність</label>
+          <select id="pact">
+            <option value="low">Без тренувань</option>
+            <option value="mid" selected>Тренування 2–4 рази на тиждень</option>
+            <option value="high">Тренування 5+ разів на тиждень</option>
+          </select></div>
+        <div><label for="pmeals">Прийомів їжі на день</label>
+          <select id="pmeals"><option>3</option><option selected>4</option><option>5</option></select></div>
+      </div>
+      <p style="margin-bottom:0"><button class="btn" type="submit">Порахувати</button></p>
+    </form>
+
+    <div id="pres" class="card" hidden style="margin-top:18px">
+      <p class="muted" style="margin-top:0">Ваша норма білка на день</p>
+      <p style="font-size:40px;font-weight:700;margin:0;color:var(--acc)"><span id="prange"></span> г</p>
+      <p style="margin-bottom:0">Це приблизно <strong id="pmeal"></strong> г білка на кожен прийом їжі.</p>
+    </div>
+
+    <Cta audience="client" />
+
+    <h2>Скільки білка потрібно</h2>
+    <table>
+      <thead><tr><th>Ситуація</th><th>Грамів на кг ваги на день</th></tr></thead>
+      <tbody>
+        <tr><td>Без тренувань, підтримка ваги</td><td>0,8–1,0</td></tr>
+        <tr><td>Регулярні тренування</td><td>1,2–1,6</td></tr>
+        <tr><td>Схуднення з тренуваннями</td><td>1,6–2,2</td></tr>
+        <tr><td>Набір м'язів</td><td>1,6–2,0</td></tr>
+      </tbody>
+    </table>
+    <p>Мінімальна норма для дорослої людини без навантажень становить 0,8 г на кг ваги. Людям, які тренуються, та тим, хто худне, потрібно більше: білок допомагає зберегти м'язи на дефіциті калорій і довше тримає відчуття ситості.</p>
+
+    <h2>Де взяти білок: приклади продуктів</h2>
+    <table>
+      <thead><tr><th>Продукт</th><th>Порція</th><th>Білка, приблизно</th></tr></thead>
+      <tbody>
+        <tr><td>Куряче філе</td><td>150 г (сире)</td><td>33 г</td></tr>
+        <tr><td>Сир кисломолочний 5%</td><td>200 г</td><td>34 г</td></tr>
+        <tr><td>Яйця</td><td>2 шт.</td><td>12 г</td></tr>
+        <tr><td>Грецький йогурт</td><td>150 г</td><td>13–15 г</td></tr>
+        <tr><td>Тріска або хек</td><td>150 г</td><td>26 г</td></tr>
+        <tr><td>Тунець консервований</td><td>1 банка (~120 г без рідини)</td><td>28 г</td></tr>
+        <tr><td>Гречка</td><td>80 г (суха)</td><td>10 г</td></tr>
+        <tr><td>Сочевиця</td><td>80 г (суха)</td><td>19 г</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Значення орієнтовні, точніші цифри дивіться на етикетці.</p>
+
+    <h2>Поради</h2>
+    <ul>
+      <li>Розподіляйте білок рівномірно протягом дня, а не з'їдайте все за вечерею.</li>
+      <li>Почніть зі сніданку: яйця, сир або йогурт замість лише каші чи бутерброда.</li>
+      <li>Протеїн у порошку не обов'язковий. Це просто зручний спосіб добрати норму, якщо не вистачає звичайної їжі.</li>
+      <li>Якщо у вас захворювання нирок, порадьтеся з лікарем, перш ніж збільшувати кількість білка.</li>
+    </ul>
+    <p>Хочете порахувати також калорії, жири й вуглеводи? Скористайтеся <a href="/kalkuliator-kalorii/">калькулятором калорій</a>.</p>
+  </article>
+
+  <script>
+    const v = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+    const ranges: Record<string, Record<string, [number, number]>> = {
+      lose: { low: [1.2, 1.6], mid: [1.6, 2.0], high: [1.8, 2.2] },
+      keep: { low: [0.8, 1.0], mid: [1.2, 1.6], high: [1.4, 1.8] },
+      gain: { low: [1.4, 1.6], mid: [1.6, 2.0], high: [1.8, 2.0] },
+    };
+    document.getElementById('pcalc')!.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const w = +v('pw'), [lo, hi] = ranges[v('pgoal')][v('pact')], meals = +v('pmeals');
+      const a = Math.round(w * lo), b = Math.round(w * hi);
+      document.getElementById('prange')!.textContent = `${a}–${b}`;
+      document.getElementById('pmeal')!.textContent = `${Math.round(a / meals)}–${Math.round(b / meals)}`;
+      const r = document.getElementById('pres')!; r.hidden = false; r.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  </script>
+</Base>

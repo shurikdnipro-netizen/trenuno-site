@@ -38,6 +38,7 @@ const posts = (Object.values(import.meta.glob('./statti/*.astro', { eager: true 
     <ul>
       {posts.map((p) => <li><a href={p.url.replace(/\/*$/, '/')}>{p.meta.title}</a></li>)}
       <li><a href="/kalkuliator-kalorii/">Калькулятор калорій: скільки потрібно на день, щоб схуднути</a></li>
+      <li><a href="/kalkuliator-bilka/">Калькулятор білка: норма на день</a></li>
     </ul>
     <p><a href="/statti/">Усі статті →</a></p>
   </section>
