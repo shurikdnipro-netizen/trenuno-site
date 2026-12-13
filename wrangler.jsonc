@@ -1,9 +1,25 @@
 {
-  // Cloudflare Worker "trenuno": віддає зібраний сайт з папки dist
+  // Cloudflare Worker "trenuno": віддає зібраний сайт з папки dist,
+  // а запити /api/* (калорії по фото) обробляє worker/index.ts.
   "name": "trenuno",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  // Лічильник фото за добу (3 на відвідувача, 50 на весь сайт).
+  "durable_objects": {
+    "bindings": [{ "name": "LIMITER", "class_name": "Limiter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limiter"] }],
+  "vars": {
+    "CLAUDE_MODEL": "claude-opus-5-5",
+    "DAILY_PER_VISITOR": "3",
+    "DAILY_TOTAL": "50"
+  },
+  "observability": { "enabled": true }
 }

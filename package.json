@@ -9,7 +9,12 @@
     "preview": "astro preview"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@astrojs/sitemap": "^3.7.8",
-    "astro": "^7.5.1"
+    "astro": "^7.5.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
   }
 }
