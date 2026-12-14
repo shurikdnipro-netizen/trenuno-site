@@ -1,0 +1,91 @@
+---
+import Base, { BRAND } from '../layouts/Base.astro';
+import FeedbackForm from '../components/FeedbackForm.astro';
+
+const coach = [
+  { img: 'trener-overview', alt: 'Кабінет тренера: огляд дня і сповіщення', h: 'Огляд дня і сповіщення', t: 'Хто завершив тренування, хто надіслав звіт, у кого закінчилась підписка. Одразу видно, кому з клієнтів зараз потрібна увага.' },
+  { img: 'trener-reports', alt: 'Стрічка звітів за день', h: 'Звіти за день в одній стрічці', t: 'Фото їжі, тренування, чекіни й відео техніки від усіх клієнтів в одному місці, а не в п\'ятнадцяти чатах. Реакція, голосовий чи короткий коментар в один дотик.' },
+  { img: 'trener-nutrition', alt: 'Перетворення раціону з Word на план з калоріями', h: 'Харчування з вашого Word', t: 'Вставте раціон, який ви вже пишете у Word, і отримайте план з калоріями, білками, жирами й вуглеводами. Клієнт сам замінює продукти з тією ж калорійністю.' },
+  { img: 'trener-programs', alt: 'Програми тренувань і бібліотека вправ з відео', h: 'Програми і ваші відео', t: 'Програми з підходами, повторами, відпочинком і шаблонами. Бібліотека вправ з вашими власними відео, без посилань на YouTube.' },
+];
+const coachMore = [
+  'Картка клієнта: анкета, нотатки, вага, заміри, фото до і після, журнал робочих ваг',
+  'Чат з клієнтами, голосові повідомлення і відповіді на конкретне фото чи вправу',
+  'Оплати напряму на ваш ФОП, нагадування клієнтам і список, хто заплатив',
+  'Відгуки клієнтів на вашій публічній сторінці',
+  'Налаштування: ви самі вирішуєте, які функції бачать клієнти',
+  'Режим «тренер + нутриціолог» для тих, хто веде і тренування, і харчування',
+];
+const client = [
+  { img: 'klient-today', alt: 'Застосунок клієнта: екран «Сьогодні»', h: 'Сьогодні', t: 'Калорії й БЖВ за день, тренування дня, повідомлення від тренера і нагадування про щотижневий звіт.' },
+  { img: 'klient-work', alt: 'Тренування з секундоміром і відео техніки', h: 'Тренування', t: 'Кожна вправа з відео тренера, секундомір, таймер відпочинку і запис ваги та повторів прямо під час підходу.' },
+  { img: 'klient-food', alt: 'План харчування з заміною продуктів', h: 'Харчування', t: 'План від тренера з галочками. Немає продукту вдома? Заміна з тією ж калорійністю, без листування.' },
+  { img: 'klient-prog', alt: 'Прогрес: вага, заміри, силові показники', h: 'Прогрес', t: 'Графік ваги, заміри, фото тіла окремо від фото їжі і силовий прогрес по вправах.' },
+  { img: 'klient-chat', alt: 'Чат з тренером', h: 'Чат з тренером', t: 'Листування з тренером у застосунку: текст, голосові, відповіді на конкретне фото чи вправу.' },
+];
+---
+<Base title={`Можливості ${BRAND}: кабінет тренера і застосунок клієнта`} description="Що вміє Trenuno: кабінет онлайн-тренера і нутриціолога (клієнти, звіти, харчування з Word, програми з відео, оплати) і застосунок клієнта (тренування, харчування, прогрес, чат). Спробуйте демо і залиште побажання.">
+  <section class="hero wrap">
+    <h1>Можливості {BRAND}: кабінет тренера і застосунок клієнта</h1>
+    <p class="lead">Тренер або нутриціолог веде клієнтів у кабінеті, а клієнт отримує тренування, харчування і зв'язок з тренером у телефоні. Подивіться, як це виглядає, і скажіть, чого бракує саме вам.</p>
+    <p style="display:flex;gap:12px;flex-wrap:wrap">
+      <a class="btn" href="/demo/">Спробувати демо</a>
+      <a class="btn ghost" href="#vidguk">Залишити відгук</a>
+    </p>
+    <p class="muted" style="font-size:15px">{BRAND} зараз у бета-тестуванні. Демо працює прямо в браузері, реєстрація не потрібна. Усі імена й цифри в ньому вигадані.</p>
+  </section>
+
+  <section class="wrap" id="trener">
+    <h2>Кабінет тренера і нутриціолога</h2>
+    <div class="feat">
+      {coach.map((f) => (
+        <figure class="card shot wide">
+          <img src={`/mozhlyvosti/${f.img}.jpg`} alt={f.alt} width="1920" height="1200" loading="lazy" decoding="async" />
+          <figcaption><h3>{f.h}</h3><p class="muted">{f.t}</p></figcaption>
+        </figure>
+      ))}
+    </div>
+    <h3>А також</h3>
+    <ul class="ticks">{coachMore.map((x) => <li>{x}</li>)}</ul>
+  </section>
+
+  <section class="wrap" id="klient">
+    <h2>Застосунок клієнта</h2>
+    <p class="muted" style="max-width:680px">Працює як застосунок на телефоні: відкривається з іконки на головному екрані, без App Store і Google Play. Внизу п'ять вкладок, а кабінет з оплатою і відгуком за іконкою профілю.</p>
+    <div class="phones">
+      {client.map((f) => (
+        <figure class="card shot">
+          <img src={`/mozhlyvosti/${f.img}.jpg`} alt={f.alt} width="780" height="1560" loading="lazy" decoding="async" />
+          <figcaption><h3>{f.h}</h3><p class="muted">{f.t}</p></figcaption>
+        </figure>
+      ))}
+    </div>
+  </section>
+
+  <section class="wrap narrow">
+    <h2>Скоро</h2>
+    <p>Фото-щоденник їжі з підрахунком калорій через AI, відео техніки від клієнта з попередньою підказкою AI, кроки і сон з Apple Health і Google, AI-підсумок ранку для тренера. Що з цього вам потрібно найбільше? Напишіть у формі нижче.</p>
+    <p><a class="btn" href="/demo/">Відкрити демо</a></p>
+  </section>
+
+  <section class="wrap narrow">
+    <h2>Ваш відгук і побажання</h2>
+    <p class="muted">Ми робимо {BRAND} разом з тренерами і їхніми клієнтами. Розкажіть, що сподобалось, чого бракує і яку функцію ви чекаєте найбільше. Ми читаємо кожне повідомлення.</p>
+    <FeedbackForm />
+  </section>
+</Base>
+
+<style>
+  .feat { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .phones { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  @media (max-width: 520px) { .phones .shot { padding: 8px; } .phones .shot h3 { font-size: 16px; margin-top: 8px; } .phones .shot p { font-size: 14px; } }
+  .shot { margin: 0; padding: 12px; display: flex; flex-direction: column; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+  .phones .shot img { aspect-ratio: 1 / 2; object-fit: cover; object-position: top; }
+  .shot figcaption { padding: 4px 6px 2px; }
+  .shot h3 { margin: 12px 0 4px; font-size: 19px; }
+  .shot p { margin: 0; font-size: 16px; }
+  .ticks { padding-left: 0; list-style: none; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+  .ticks li { padding-left: 28px; position: relative; }
+  .ticks li::before { content: "✓"; position: absolute; left: 4px; color: var(--acc); font-weight: 700; }
+</style>

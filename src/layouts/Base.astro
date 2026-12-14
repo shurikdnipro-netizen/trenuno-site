@@ -38,6 +38,7 @@ const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
         </a>
         <nav>
           <a href="/kalkuliator-kalorii/">Калькулятор калорій</a>
+          <a href="/mozhlyvosti/" class="hide-s">Можливості</a>
           <a href="/statti/">Статті</a>
           <a href="/dlia-treneriv/" class="btn small">Для тренерів</a>
         </nav>
@@ -53,6 +54,7 @@ const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
         <p><strong>{BRAND}</strong>: платформа для онлайн-тренерів і нутриціологів. Програми, харчування й оплата в одному місці.</p>
         <p class="links">
           <a href="/dlia-treneriv/">Для тренерів</a>
+          <a href="/mozhlyvosti/">Можливості</a>
           <a href="/kalkuliator-kalorii/">Калькулятор калорій</a>
           <a href="/kalkuliator-bilka/">Калькулятор білка</a>
           <a href="/kalorii-po-foto/">Калорії по фото</a>
@@ -99,6 +101,7 @@ const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
   nav { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
   nav a { color: var(--ink); text-decoration: none; font-size: 15px; }
   nav a:hover { color: var(--acc); }
+  @media (max-width: 520px) { nav .hide-s { display: none; } }
   .btn {
     display: inline-block; background: var(--hot); color: #fff !important; text-decoration: none;
     padding: 13px 22px; border-radius: 12px; font-weight: 600; border: 0; cursor: pointer; font-size: 16px;
