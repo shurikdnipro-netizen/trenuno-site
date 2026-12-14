@@ -26,7 +26,7 @@ const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content="uk_UA" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <slot name="head" />
   </head>
   <body>
@@ -67,7 +67,7 @@ const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
 
 <style is:global>
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --bg: light-dark(#ffffff, #150d14);
     --ink: light-dark(#26131f, #f6edf2);
     --mut: light-dark(#76606d, #b9a5b1);
