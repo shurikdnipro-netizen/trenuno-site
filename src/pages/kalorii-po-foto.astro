@@ -5,7 +5,7 @@ import { FORM_ACTION, TRAINER_FORM_URL, CLIENT_FORM_URL } from '../config';
 
 const pageUrl = new URL('/kalorii-po-foto/', Astro.site).href;
 // QR-код малюється під час збірки, тож на сайті це просто картинка без зовнішніх сервісів.
-const qrSvg = await QRCode.toString(pageUrl, { type: 'svg', margin: 1, color: { dark: '#26131f', light: '#ffffff' } });
+const qrSvg = await QRCode.toString(pageUrl, { type: 'svg', margin: 1, color: { dark: '#1E293B', light: '#ffffff' } });
 ---
 <Base title="Калорії по фото їжі: безкоштовне розпізнавання страв" description="Сфотографуйте тарілку, і штучний інтелект покаже страву, вагу порції, калорії, білки, жири й вуглеводи. Розуміє українські страви: борщ, вареники, деруни. Безкоштовно, 3 фото на день.">
   <article class="wrap narrow">
