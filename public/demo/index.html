@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trenuno: прототип для тренерів</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="/demo/manifest.webmanifest">
+<meta name="theme-color" content="#26131f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Trenuno">
+<link rel="apple-touch-icon" href="/demo/apple-touch-icon.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="claude:search" content="Клікабельний прототип (українська, англійська, російська) платформи для онлайн-фітнес-тренерів і нутриціологів. Можна перемикатися між кабінетом тренера (клієнти, програми з відео, AI-перетворення дієти з Word на план з калоріями, оплати, відгуки) і телефоном клієнта (тренування дня, харчування, щоденник, фотопрогрес, фото-щоденник їжі, відео техніки, кроки й сон, AI-підсумок, налаштування функцій, стрічка звітів, журнал ваг, порівняння фото тіла, заміна продуктів, шаблони, таймер відпочинку, оплата). Схоже на Trainerize чи Everfit, українською, з перемиканням мови.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday product: warm, confident, like a shipped app shown in an interview
+   IDEA the trainer's real working desk: client cards, a diet sheet turning into a plan, the client's phone
+   PICTURE the live app itself, coach dashboard on the left, client phone in a frame
+   COLOUR white ground, deep plum ink, raspberry accent, peach support fields; night = plum dark
+   TYPE Onest for everything (Cyrillic native), weight contrast 800/500
+   LAYOUT top bar with role switch; coach = sidebar + work area; client = phone + notes; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150d14);--ink:light-dark(#26131f,#f6edf2);--mut:light-dark(#76606d,#b9a5b1);--acc:light-dark(#d92f62,#ff5c8a);--acc2:light-dark(#fff0ea,#2a1820);--card:light-dark(#fbf6f8,#1f141c);--line:light-dark(#ecdfe5,#3a2833);--ok:light-dark(#18805a,#4fd39a);--warn:light-dark(#b86e00,#ffb547);--onacc:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:12px max(3vw,16px);background:var(--ink);color:var(--bg)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px}
+.brand i{width:30px;height:30px;border-radius:9px;background:var(--acc);display:grid;place-items:center;font-style:normal;color:#fff;font-size:16px}
+.sw{display:flex;background:color-mix(in srgb,var(--bg) 14%,transparent);border-radius:12px;padding:4px}
+.sw button{border:0;background:none;color:inherit;padding:8px 14px;border-radius:9px;font-weight:600;min-height:40px}
+.sw button.on{background:var(--acc);color:#fff}
+.note{font-size:13px;opacity:.75;margin-left:auto}
+.coach{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 64px)}
+.side{background:var(--card);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+.side .who{padding:6px 10px 16px;font-size:14px;color:var(--mut)}
+.side .who b{display:block;color:var(--ink);font-size:16px}
+.nav{border:0;background:none;text-align:left;padding:11px 12px;border-radius:10px;font-weight:500;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.nav:hover{background:var(--acc2)}
+.nav.on{background:var(--acc);color:#fff}
+.nav em{font-style:normal;font-size:12px;background:var(--acc2);color:var(--acc);border-radius:20px;padding:1px 8px;font-weight:700}
+.nav.on em{background:#fff}
+.main{padding:24px clamp(16px,3vw,40px) 48px}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:20px}
+.hd h1{font-size:clamp(28px,3.4vw,40px);font-weight:800}
+.hd p{margin:4px 0 0;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-bottom:22px}
+.kpi{background:var(--acc2);border-radius:16px;padding:16px}
+.kpi b{display:block;font-size:30px;font-weight:800;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--bg)}
+.panel h2{font-size:19px;font-weight:700;margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--mut);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.row{cursor:pointer}tr.row:hover td{background:var(--card)}
+.nw{white-space:nowrap}
+.r{text-align:right}
+.bar{height:8px;border-radius:8px;background:var(--line);width:90px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
+.c-ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.c-warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.c-acc{background:var(--acc2);color:var(--acc)}
+.alert{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.alert:last-child{border:0}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--warn);margin-top:7px;flex:none}
+.btn{border:0;background:var(--acc);color:#fff;font-weight:600;padding:10px 18px;border-radius:12px;min-height:44px}
+.btn.ghost{background:var(--acc2);color:var(--acc)}
+.btn:active{transform:translateY(1px)}
+.fig{position:relative;height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Onest,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ph{aspect-ratio:3/4;border-radius:12px;background:linear-gradient(160deg,var(--acc2),var(--card));position:relative;overflow:hidden;display:flex;align-items:flex-end}
+.ph svg{position:absolute;inset:12% 20% 0}
+.ph span{position:relative;font-size:12px;font-weight:600;background:var(--bg);margin:8px;padding:2px 8px;border-radius:8px}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.diary{display:flex;flex-direction:column;gap:12px}
+.entry{background:var(--card);border-radius:12px;padding:12px 14px;font-size:15px}
+.entry small{color:var(--mut);display:block;margin-bottom:4px}
+.entry.me{background:var(--acc2);margin-left:18%}
+.chw{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:stretch}
+.chl{background:var(--card);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:4px;max-height:640px;overflow:auto}
+.chl button{border:0;background:none;text-align:left;padding:10px 12px;border-radius:12px;display:block;width:100%;font-size:14px}
+.chl button.on{background:var(--acc2)}.chl button b{display:flex;justify-content:space-between;gap:6px;font-size:15px}.chl button span{color:var(--mut);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chl i{background:var(--acc);color:#fff;font-style:normal;font-size:11px;border-radius:9px;padding:1px 7px}
+.chp{background:var(--card);border-radius:16px;display:flex;flex-direction:column;min-height:560px;max-height:640px}
+.chh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}.chh small{color:var(--mut);display:block}
+.chbody{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.bub{max-width:78%;padding:9px 12px;border-radius:16px 16px 16px 4px;background:var(--bg);font-size:15px;align-self:flex-start;line-height:1.35}
+.bub.me{align-self:flex-end;background:var(--acc2);border-radius:16px 16px 4px 16px}
+.bub small{display:block;color:var(--mut);font-size:11px;margin-top:3px;text-align:right}
+.bub .q{display:block;border-left:3px solid var(--acc);padding:2px 8px;margin-bottom:6px;font-size:13px;color:var(--mut);background:rgba(0,0,0,.03);border-radius:4px}
+.bub .ph{display:block;width:180px;height:110px;border-radius:12px;background:linear-gradient(135deg,#f3c9a3,#d98b5f);font-size:40px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.vm{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:0;font:inherit;color:inherit}.vm em{font-style:normal;letter-spacing:1px;color:var(--acc)}
+.typing{align-self:flex-start;color:var(--mut);font-size:13px;font-style:italic}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px 0}.chips button{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:5px 10px;font-size:13px}
+.chf{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.chf input{flex:1;min-width:0;border:1px solid var(--line);border-radius:20px;padding:9px 14px;font-size:16px;background:var(--bg)}
+.chf .mic{border:0;background:var(--acc2);border-radius:50%;width:40px;height:40px;flex:none;font-size:18px}
+.kchat .bub{background:var(--card)}.kchat .bub.me{background:var(--acc2)}.tabs[style*="--nt:6"] button{font-size:10px;padding-left:0;padding-right:0}
+.kchat{display:flex;flex-direction:column;height:100%}.kchat .chbody{padding:6px 0}.kchat .chf{padding:8px 0 0}
+@media(max-width:760px){.chw{grid-template-columns:1fr}.chl{max-height:none;flex-direction:row;overflow-x:auto}.chl button{min-width:150px}}
+.reply{display:flex;gap:8px;margin-top:12px}
+.reply input{flex:1;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;background:var(--bg)}
+.progs{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin-bottom:24px}
+.prog{background:var(--acc2);border-radius:16px;padding:16px}
+.prog h3{font-size:18px;margin-bottom:6px}
+.prog p{margin:0;color:var(--mut);font-size:14px}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.vid{border:0;padding:0;background:none;text-align:left}
+.th{aspect-ratio:16/10;border-radius:12px;position:relative;overflow:hidden;background:linear-gradient(135deg,#3b1830,#d92f62)}
+.th::after{content:"";position:absolute;left:50%;top:50%;translate:-40% -50%;border-left:18px solid #fff;border-block:11px solid transparent}
+.th video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.th small{position:absolute;right:8px;bottom:6px;color:#fff;font-size:12px;font-weight:600}
+.vid b{display:block;font-size:14px;margin-top:6px;font-weight:600}
+.vid span{font-size:13px;color:var(--mut)}
+.upl{border:2px dashed var(--line);border-radius:12px;display:grid;place-items:center;aspect-ratio:16/10;color:var(--mut);font-size:14px;text-align:center;padding:8px;cursor:pointer}
+.upl input{display:none}
+.conv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+.doc{background:light-dark(#f3f3f1,#221b20);border-radius:16px;padding:14px}
+.doc textarea{width:100%;min-height:360px;border:1px solid var(--line);border-radius:10px;padding:14px;font:15px/1.6 "Times New Roman",serif;background:light-dark(#fff,#191217);resize:vertical}
+.doc .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.doc label.btn{display:inline-flex;align-items:center}
+.doc label input{display:none}
+.res .tot{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;background:var(--ink);color:var(--bg);border-radius:16px;padding:16px 18px;margin-bottom:12px}
+.res .tot b{font-size:34px;font-weight:800;display:block;line-height:1}
+.res .tot span{font-size:13px;opacity:.75}
+.meal{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.meal h3{font-size:16px;display:flex;justify-content:space-between;margin-bottom:6px}
+.meal h3 span{color:var(--acc)}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;font-size:14px;padding:4px 0;border-top:1px dashed var(--line)}
+.it .m{color:var(--mut);white-space:nowrap}
+.it .k{font-weight:600;white-space:nowrap;text-align:right;min-width:5.5em}
+.tips{font-size:14px;color:var(--mut);margin:8px 0 0;padding-left:18px}
+.busy{padding:40px 10px;text-align:center;color:var(--mut)}
+.busy i{display:block;width:44px;height:44px;margin:0 auto 14px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--acc);animation:sp 0.8s linear infinite}
+@keyframes sp{to{rotate:360deg}}
+@media(prefers-reduced-motion:reduce){.busy i{animation:none}}
+.demo{font-size:13px;color:var(--mut);margin-top:10px}
+.client{display:grid;grid-template-columns:auto minmax(0,360px);gap:40px;justify-content:center;padding:28px 16px 48px;background:var(--acc2);min-height:calc(100vh - 64px)}
+.phone{width:390px;height:min(800px,max(600px,calc(100svh - 120px)));border-radius:44px;border:10px solid var(--ink);background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;padding:10px 26px 4px;font-size:14px;font-weight:600}
+.scr{flex:1;overflow-y:auto;padding:8px 18px 18px}
+.tabs{display:grid;grid-template-columns:repeat(var(--nt,5),minmax(0,1fr));border-top:1px solid var(--line);background:var(--card)}
+.tabs button{border:0;background:none;padding:10px 2px 14px;font-size:12px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:56px}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+.tabs button.on{color:var(--acc)}
+.scr h1{font-size:28px;font-weight:800;margin:8px 0 2px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.ring{display:flex;gap:16px;align-items:center;background:var(--ink);color:var(--bg);border-radius:20px;padding:16px;margin-bottom:14px}
+.ring svg{width:92px;height:92px;flex:none}
+.ring b{font-size:26px;font-weight:800;display:block}
+.ring span{font-size:13px;opacity:.75}
+.card{background:var(--card);border-radius:18px;padding:14px;margin-bottom:12px}
+.card h3{font-size:17px;margin-bottom:4px}
+.msg{background:var(--acc2);border-radius:18px 18px 18px 4px;padding:12px 14px;font-size:14px;margin-bottom:12px}
+.msg b{display:block;font-size:13px;color:var(--acc)}
+.chk{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);width:100%;border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;min-height:48px}
+.chk i{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-style:normal;color:#fff;font-size:14px}
+.chk.on i{background:var(--ok);border-color:var(--ok)}
+.chk.on i::after{content:"✓"}
+.chk div{flex:1}
+.chk small{display:block;color:var(--mut);font-size:13px}
+.chk .kc{font-weight:600;font-size:14px;white-space:nowrap}
+.ex{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ex .th{width:96px;flex:none;border:0;padding:0}
+.ex div{flex:1}
+.ex small{display:block;color:var(--mut);font-size:13px}
+.player{background:#000;color:#fff;border-radius:14px;padding:14px;margin-bottom:12px;font-size:14px}
+.player .pb{height:4px;background:#444;border-radius:4px;margin-top:10px;overflow:hidden}
+.player .pb i{display:block;height:100%;width:0;background:var(--acc);animation:pl 8s linear forwards}
+@keyframes pl{to{width:100%}}
+.fld{display:flex;gap:8px;align-items:center;margin:8px 0}
+.fld input,.fld textarea{flex:1;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;background:var(--bg)}
+.moods{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.moods button{border:1px solid var(--line);background:var(--bg);border-radius:20px;padding:6px 12px;font-size:14px;min-height:40px}
+.moods button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.stars{display:flex;gap:4px;margin:6px 0}
+.stars button{border:0;background:none;font-size:30px;color:var(--line);padding:0 2px;min-width:40px;min-height:44px}
+.stars button.on{color:#f4b400}
+.wide{width:100%}
+.aside h2{font-size:24px;font-weight:800;margin-bottom:10px}
+.aside ol{padding-left:20px;margin:0}
+.aside li{margin-bottom:10px}
+.aside p{color:var(--mut);font-size:14px}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px;z-index:9}
+.sheet>div{background:var(--bg);border-radius:20px;padding:22px;max-width:380px;width:100%}
+.sheet h3{font-size:20px;margin-bottom:8px}
+.soon{font-size:12px;font-weight:700;background:var(--acc);color:#fff;border-radius:20px;padding:2px 10px;vertical-align:middle;margin-left:8px;letter-spacing:0}
+.snaps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.snap{background:var(--card);border-radius:12px;overflow:hidden;font-size:13px}
+.snap svg,.snap img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.snap div{padding:8px 10px}
+.snap b{display:block;font-size:14px}
+.snap small{color:var(--mut)}
+.over{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin:12px 0 8px;font-size:15px}
+.over b{font-size:22px}
+.tip{background:var(--acc2);border-radius:12px;padding:12px;font-size:14px;margin-bottom:10px}
+.snapRes{display:flex;gap:12px;align-items:center;margin-top:10px}
+.snapRes svg,.snapRes img{width:96px;height:96px;border-radius:12px;object-fit:cover;flex:none}
+.snapRes b{font-size:22px;display:block}
+.snapRes small{color:var(--mut);display:block;font-size:13px}
+.dig{background:var(--ink);color:var(--bg);border-radius:16px;padding:18px;margin-bottom:20px}
+.dig h2{font-size:19px;margin-bottom:10px}
+.dig .row2{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--bg) 20%,transparent);flex-wrap:wrap}
+.dig .row2 span{flex:1 1 300px;font-size:15px}
+.dig .row2 button{background:color-mix(in srgb,var(--bg) 15%,transparent);color:inherit;border:0;border-radius:10px;padding:8px 14px;font-weight:600;min-height:40px}
+.tv{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:14px;align-items:start}
+.tv .th{aspect-ratio:9/12}
+.tv video{width:100%;border-radius:12px;display:block}
+.ai{background:var(--acc2);border-radius:12px;padding:12px;font-size:14px;margin-bottom:10px}
+.ai b{color:var(--acc)}
+@media(max-width:600px){.tv{grid-template-columns:minmax(0,1fr)}}
+.act{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:120px;margin:6px 0}
+.act div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;color:var(--mut)}
+.act i{display:block;width:100%;max-width:28px;border-radius:6px 6px 2px 2px;background:var(--acc);margin-bottom:4px}
+.act i.lo{background:color-mix(in srgb,var(--acc) 35%,transparent)}
+.tg{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line)}
+.tg:first-of-type{border-top:0}
+.tg div{flex:1}
+.tg small{display:block;color:var(--mut);font-size:14px}
+.sw2{width:56px;height:32px;border-radius:20px;border:0;background:var(--line);position:relative;flex:none;min-height:32px}
+.sw2::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.sw2.on{background:var(--ok)}
+.sw2.on::after{left:28px}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cmp .ph{aspect-ratio:3/4}
+.wk{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.wk button{border:1px solid var(--line);background:var(--bg);border-radius:20px;padding:4px 12px;font-size:14px;min-height:36px}
+.wk button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dn{color:var(--ok);font-weight:700}
+.feed{display:flex;flex-direction:column;gap:12px}
+.fi{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;border:1px solid var(--line);border-radius:14px;padding:12px;align-items:start}
+.fi.done{opacity:.55}
+.fi svg{width:120px;height:90px;border-radius:10px;display:block}
+.fi .ftop{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fi .acts2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.fi .acts2 input{flex:1 1 200px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;background:var(--bg)}
+.log{display:flex;gap:6px;align-items:center;margin-top:4px}
+.log input{width:64px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:16px;background:var(--bg)}
+.sw3{border:0;background:var(--acc2);color:var(--acc);border-radius:8px;min-width:36px;min-height:32px;font-weight:700}
+.it.sw{grid-template-columns:minmax(0,1fr) auto auto auto}
+.scale{display:flex;gap:6px;margin:6px 0 10px}
+.scale button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:40px;font-weight:600}
+.scale button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+@media(max-width:600px){.fi{grid-template-columns:minmax(0,1fr)}.fi svg{width:100%;height:auto}}
+.timer{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:700}
+.timer b{font-size:24px;font-variant-numeric:tabular-nums}
+.re{border:1px solid var(--line);background:var(--bg);border-radius:20px;min-width:44px;min-height:40px;font-size:18px}
+.re.on{background:var(--acc2);border-color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;z-index:10;max-width:90vw}
+@media(max-width:1240px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:980px){.conv{grid-template-columns:minmax(0,1fr)}.client{grid-template-columns:minmax(0,1fr);justify-items:center}.aside{max-width:390px}}
+@media(max-width:760px){.coach{grid-template-columns:minmax(0,1fr)}.side{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}.side .who{display:none}.nav{flex:none}.note{margin-left:0;width:100%}}
+@media(max-width:600px){.client{padding:0;background:var(--bg)}.phone{width:100%;height:calc(100svh - 54px);border:0;border-radius:0}.sb{display:none}.aside{padding:0 16px 32px}.photos{grid-template-columns:repeat(3,minmax(0,1fr))}.entry.me{margin-left:8%}table{font-size:14px}th,td{padding:8px 4px}.hide-s{display:none}}
+
+#langSw{padding:2px;border-radius:8px;background:transparent;border:1px solid color-mix(in srgb,var(--bg) 22%,transparent)}
+#langSw button{padding:2px 7px;min-height:24px;font-size:11px;border-radius:6px;font-weight:600;opacity:.75}
+#langSw button.on{opacity:1}
+html,body{max-width:100%;overflow-x:hidden}
+@media(max-width:760px){.top{flex-wrap:nowrap;gap:8px;padding:8px 10px}.top .note{display:none}.brand{font-size:18px;gap:8px}.brand i{width:26px;height:26px;font-size:14px}#roleSw{margin-left:auto}#roleSw button{padding:6px 10px;font-size:14px;min-height:34px}#langSw{margin-left:0}}
+@media(max-width:480px){.brand span{display:none}#roleSw button{padding:6px 9px;font-size:13px}#langSw button{padding:2px 5px;font-size:10px}}
+
+#roleSw{padding:5px;border-radius:14px}
+#roleSw button{padding:10px 20px;font-size:17px;min-height:48px;border-radius:10px;font-weight:700}
+.tabs button{font-size:13px;min-height:68px;padding:10px 0 14px;gap:4px}
+.tabs button svg{width:27px;height:27px}
+.tabs[style*="--nt:6"] button{font-size:12px;letter-spacing:-.2px}
+@media(max-width:760px){#roleSw button{padding:9px 14px;font-size:16px;min-height:44px}}
+@media(max-width:480px){#roleSw button{padding:9px 11px;font-size:15px;min-height:44px}.tabs[style*="--nt:6"] button{font-size:11px;letter-spacing:-.3px}}
+.phone{width:420px}
+@media(max-width:600px){.phone{width:100%}}
+@media(max-width:340px){.tabs[style*="--nt:6"] button{font-size:10px}}
+@media(max-width:400px){.tabs[style*="--nt:6"] button{font-size:10.5px;letter-spacing:-.3px;padding-left:1px;padding-right:1px}}
+@media(max-width:340px){.tabs[style*="--nt:6"] button{font-size:9.5px}}
+
+.phone{position:relative}
+.mebtn{position:absolute;top:44px;right:20px;z-index:3;width:46px;height:46px;border-radius:50%;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;padding:0;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.mebtn svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
+.mebtn.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.scr>h1:first-child,.kchat>h1:first-child{padding-right:56px}
+.mehd{display:flex;gap:14px;align-items:center;margin:8px 56px 14px 0}
+.ava{width:60px;height:60px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800;font-size:22px;flex:none}
+.mehd h1{font-size:22px!important}
+.meseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border-radius:14px;padding:4px;margin-bottom:14px}
+.meseg button{border:0;background:none;border-radius:10px;min-height:44px;font-weight:700;font-size:16px;color:var(--mut)}
+.meseg button.on{background:var(--acc);color:#fff}
+.mesub>h1:first-child{display:none}
+@media(max-width:600px){.mebtn{top:10px;right:14px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i>T</i><span>Trenuno</span></div>
+  <div class="sw" role="tablist" id="roleSw">
+    <button data-role="coach" class="on" data-i="roleCoach">Я тренер</button>
+    <button data-role="client" data-i="roleClient">Я клієнт</button>
+  </div>
+  <div class="note" data-i="proto">Прототип для інтерв'ю. Усі імена й цифри вигадані.</div>
+  <div class="sw" id="langSw" aria-label="Мова / Language">
+    <button data-lang="uk" class="on">УКР</button>
+    <button data-lang="en">EN</button>
+    <button data-lang="ru">РУС</button>
+  </div>
+</header>
+<main id="app"></main>
+<script>
+{
+const T={
+uk:{roleCoach:"Я тренер",roleClient:"Я клієнт",proto:"Прототип для інтерв'ю. Усі імена й цифри вигадані.",overview:"Огляд",clients:"Клієнти",programs:"Програми й відео",nutrition:"Харчування з Word",payments:"Оплати",reviews:"Відгуки",hello:"Добрий день, Ірино",today:"Середа, 10 грудня",active:"активних клієнтів",income:"оплат за грудень",reports:"нових звітів сьогодні",attention:"потребують уваги",allClients:"Усі клієнти",needs:"Потребують уваги",name:"Клієнт",program:"Програма",week:"Тиждень",compl:"Виконання",weight:"Вага",pay:"Оплата",weightChart:"Вага по тижнях, кг",photos:"Фотопрогрес",diary:"Щоденник і повідомлення",send:"Надіслати",replyPh:"Напишіть клієнту…",back:"← Усі клієнти",convert:"Перетворити на план",upload:"Завантажити Word (.docx)",docTitle:"Ваш документ з раціоном",plan:"Готовий план для клієнта",sendPlan:"Надіслати Олені",kcal:"ккал",target:"ціль",notFound:"не знайдено, уточніть",tipsT:"Поради з документа",tToday:"Сьогодні",tWork:"Тренування",tFood:"Харчування",tProg:"Прогрес",tMore:"Оплата",start:"Почати тренування",eaten:"з'їдено",report:"Надіслати звіт тренеру",addPhoto:"Додати фото",save:"Зберегти",payNow:"Оплатити",leave:"Залишити відгук",uploadVid:"Завантажити своє відео",settings:"Налаштування",reports:"Звіти за день",chat:"Чат",tChat:"Чат"},
+en:{roleCoach:"I'm a coach",roleClient:"I'm a client",proto:"Interview prototype. All names and numbers are made up.",overview:"Overview",clients:"Clients",programs:"Programs & videos",nutrition:"Nutrition from Word",payments:"Payments",reviews:"Reviews",hello:"Good afternoon, Iryna",today:"Wednesday, 10 December",active:"active clients",income:"paid in December",reports:"new check-ins today",attention:"need attention",allClients:"All clients",needs:"Need attention",name:"Client",program:"Program",week:"Week",compl:"Adherence",weight:"Weight",pay:"Payment",weightChart:"Weight by week, kg",photos:"Progress photos",diary:"Diary and messages",send:"Send",replyPh:"Write to your client…",back:"← All clients",convert:"Turn into a plan",upload:"Upload Word (.docx)",docTitle:"Your diet document",plan:"Plan ready for the client",sendPlan:"Send to Olena",kcal:"kcal",target:"target",notFound:"not found, please check",tipsT:"Tips from the document",tToday:"Today",tWork:"Workout",tFood:"Food",tProg:"Progress",tMore:"Payment",start:"Start workout",eaten:"eaten",report:"Send check-in to coach",addPhoto:"Add photo",save:"Save",payNow:"Pay",leave:"Leave a review",uploadVid:"Upload your own video",settings:"Settings",reports:"Today's reports",chat:"Chat",tChat:"Chat"},
+ru:{roleCoach:"Я тренер",roleClient:"Я клиент",proto:"Прототип для интервью. Все имена и цифры выдуманы.",overview:"Обзор",clients:"Клиенты",programs:"Программы и видео",nutrition:"Питание из Word",payments:"Оплаты",reviews:"Отзывы",hello:"Добрый день, Ирина",today:"Среда, 10 декабря",active:"активных клиентов",income:"оплат за декабрь",reports:"новых отчётов сегодня",attention:"требуют внимания",allClients:"Все клиенты",needs:"Требуют внимания",name:"Клиент",program:"Программа",week:"Неделя",compl:"Выполнение",weight:"Вес",pay:"Оплата",weightChart:"Вес по неделям, кг",photos:"Фотопрогресс",diary:"Дневник и сообщения",send:"Отправить",replyPh:"Напишите клиенту…",back:"← Все клиенты",convert:"Превратить в план",upload:"Загрузить Word (.docx)",docTitle:"Ваш документ с рационом",plan:"Готовый план для клиента",sendPlan:"Отправить Елене",kcal:"ккал",target:"цель",notFound:"не найдено, уточните",tipsT:"Советы из документа",tToday:"Сегодня",tWork:"Тренировка",tFood:"Питание",tProg:"Прогресс",tMore:"Оплата",start:"Начать тренировку",eaten:"съедено",report:"Отправить отчёт тренеру",addPhoto:"Добавить фото",save:"Сохранить",payNow:"Оплатить",leave:"Оставить отзыв",uploadVid:"Загрузить своё видео",settings:"Настройки",reports:"Отчёты за день",chat:"Чат",tChat:"Чат"}};
+const RU={"Схуднення 12 тижнів · тиждень 5 з 12":"Похудение 12 недель · неделя 5 из 12","Тренер: Ірина Коваль":"Тренер: Ирина Коваль","Мій кабінет":"Мой кабинет","Іконка профілю (вгорі праворуч): ім'я, прогрес, щотижневий звіт, оплата й відгук.":"Иконка профиля (вверху справа): имя, прогресс, еженедельный отчёт, оплата и отзыв.","Чат: листування з тренером, голосові, відповіді на конкретне фото їжі чи вправу.":"Чат: переписка с тренером, голосовые, ответы на конкретное фото еды или упражнение.","Пишіть клієнтам прямо в Trenuno. Повідомлення приходять клієнту пуш-сповіщенням. Чат можна вимкнути в Налаштуваннях.":"Пишите клиентам прямо в Trenuno. Сообщения приходят клиенту push-уведомлением. Чат можно выключить в Настройках.","Написати повідомлення…":"Написать сообщение…","Записати голосове":"Записать голосовое","друкує…":"печатает…","онлайн":"онлайн","був(-ла) вчора":"был(-а) вчера","Відкрити картку":"Открыть карточку","Написати в чат":"Написать в чат","щойно":"только что","Ваш тренер":"Ваш тренер","Демо: тут грає голосове повідомлення":"Демо: здесь играет голосовое сообщение","Демо: тут записується голосове повідомлення":"Демо: здесь записывается голосовое сообщение","Відповідь на":"Ответ на","Швидкі відповіді":"Быстрые ответы","Чат вимкнено тренером":"Чат выключен тренером","👍 Супер, так тримати!":"👍 Супер, так держать!","Скинь, будь ласка, фото тарілки":"Скинь, пожалуйста, фото тарелки","Як самопочуття сьогодні?":"Как самочувствие сегодня?","Призначити клієнту": "Назначить клиенту", "Шаблони раціонів": "Шаблоны рационов", "Шаблон призначається за кілька кліків, потім можна підправити цифри під конкретного клієнта.": "Шаблон назначается в несколько кликов, потом можно подправить цифры под конкретного клиента.", "Відпочинок": "Отдых", "Скинути": "Сбросить", "Відпочинок завершено, наступний підхід!": "Отдых окончен, следующий подход!", "Призначити": "Назначить", "Призначено": "Назначено", "Демо: тут записується голосовий коментар": "Демо: здесь записывается голосовой комментарий","Журнал робочих ваг": "Журнал рабочих весов", "Вправа": "Упражнение", "Зміна": "Изменение", "Клієнт вписує вагу й повтори прямо під час тренування. Історія по кожній вправі завжди під рукою, без пошуку в чаті.": "Клиент вписывает вес и повторы прямо во время тренировки. История по каждому упражнению всегда под рукой, без поиска в чате.", "Тіло: до і після": "Тело: до и после", "Фото тіла й заміри лежать окремо від фото їжі. Порівняння будь-яких двох тижнів в один дотик.": "Фото тела и замеры хранятся отдельно от фото еды. Сравнение любых двух недель в одно касание.", "Талія, см": "Талия, см", "Стегна, см": "Бёдра, см", "Груди, см": "Грудь, см", "Фото їжі": "Фото еды", "Скрін з FatSecret / MyFitnessPal": "Скрин из FatSecret / MyFitnessPal", "Тренування": "Тренировка", "Відео техніки": "Видео техники", "Щотижневий чекін": "Еженедельный чекин", "Немає звіту": "Нет отчёта", "Усі фото їжі, скріни, тренування й чекіни за день в одній стрічці, а не в 15 чатах": "Все фото еды, скрины, тренировки и чекины за день в одной ленте, а не в 15 чатах", "Не переглянуто": "Не просмотрено", "Усі": "Все", "Лише не переглянуті": "Только непросмотренные", "Переглянуто": "Просмотрено", "Короткий коментар…": "Короткий комментарий…", "Заміна": "Замена", "Та сама калорійність": "Та же калорийность", "Замінено. Ірина побачить заміну.": "Заменено. Ирина увидит замену.", "Минулого разу": "В прошлый раз", "місяць тому": "месяц назад", "кг": "кг", "повт.": "повт.", "Немає якогось продукту?": "Нет какого-то продукта?", "Натисніть ⇄ і виберіть заміну з тією ж калорійністю. Не треба писати тренеру.": "Нажмите ⇄ и выберите замену с той же калорийностью. Не нужно писать тренеру.", "Щотижневий чекін · неділя": "Еженедельный чекин · воскресенье", "Заміри, см": "Замеры, см", "Талія": "Талия", "Стегна": "Бёдра", "Груди": "Грудь", "Сон за тиждень": "Сон за неделю", "Рівень стресу": "Уровень стресса", "Спереду, збоку, ззаду. Ці фото бачить лише Ірина, окремо від фото їжі.": "Спереди, сбоку, сзади. Эти фото видит только Ирина, отдельно от фото еды.", "Сфотографуйте їжу або надішліть скрін з FatSecret чи MyFitnessPal. Ірина побачить усе в одній стрічці.": "Сфотографируйте еду или отправьте скрин из FatSecret или MyFitnessPal. Ирина увидит всё в одной ленте.","Вирішуйте самі, що бачать ваші клієнти. Вимкнене зникає з їхнього застосунку.": "Решайте сами, что видят ваши клиенты. Выключенное исчезает из их приложения.", "Функції для клієнтів": "Функции для клиентов", "Фото-щоденник їжі": "Фото-дневник еды", "Клієнти фотографують їжу, AI рахує калорії, ви бачите день.": "Клиенты фотографируют еду, AI считает калории, вы видите день.", "Відео техніки": "Видео техники", "Клієнти можуть надсилати 10–20 с вправи, AI дає попередню підказку.": "Клиенты могут присылать 10–20 с упражнения, AI даёт предварительную подсказку.", "Дані з Apple Health / Google, лише з дозволу клієнта.": "Данные из Apple Health / Google, только с разрешения клиента.", "Щоранку короткий список: кому потрібна ваша увага.": "Каждое утро короткий список: кому нужно ваше внимание.", "Чат з клієнтами": "Чат с клиентами", "Листування в застосунку. Можна вимкнути, якщо вам зручніше Telegram.": "Переписка в приложении. Можно выключить, если вам удобнее Telegram.", "Відгуки на вашій сторінці": "Отзывы на вашей странице", "Клієнти залишають відгуки, і їх видно на вашій публічній сторінці.": "Клиенты оставляют отзыв, он виден на публичной странице.", "Спробуйте: вимкніть функцію і перейдіть у «Я клієнт».": "Попробуйте: выключите функцию и перейдите в «Я клиент».","Кроки й сон за тиждень": "Шаги и сон за неделю", "Ціль 8 000 кроків: виконано 5 з 7 днів. Сон у середньому 7 год 0 хв.": "Цель 8 000 шагов: выполнено 5 из 7 дней. Сон в среднем 7 ч 0 мин.", "Дані з Apple Health чи Google Health Connect, лише з дозволу клієнта.": "Данные из Apple Health или Google Health Connect, только с разрешения клиента.", "Кроки й сон": "Шаги и сон", "Сьогодні 6 240 кроків з 8 000 · сон 7 год 10 хв": "Сегодня 6 240 шагов из 8 000 · сон 7 ч 10 мин", "Підключити Apple Health / Google Fit": "Подключить Apple Health / Google Fit", "У повній версії клієнт один раз дає дозвіл, і кроки, витрачені калорії та сон самі підтягуються з телефона чи годинника. Без дозволу тренер нічого не бачить.": "В полной версии клиент один раз даёт разрешение, и шаги, потраченные калории и сон сами подтягиваются с телефона или часов. Без разрешения тренер ничего не видит.","AI-підсумок ранку": "AI-итог утра", "Відкрити": "Открыть", "Відео техніки від клієнта": "Видео техники от клиента", "Присідання з гантелями": "Приседания с гантелями", "вчора, 18:40": "вчера, 18:40", "Попередня оцінка AI": "Предварительная оценка AI", "глибина присідання добра, спина рівна. На 3-му і 4-му повторі коліна заходять всередину.": "глубина приседа хорошая, спина ровная. На 3-м и 4-м повторе колени заходят внутрь.", "Олено, техніка майже ідеальна! Думай про те, щоб розводити коліна в сторони, особливо в кінці підходу.": "Елена, техника почти идеальная! Думай о том, чтобы разводить колени в стороны, особенно в конце подхода.", "Рішення завжди за тренером: AI лише підказує, на що звернути увагу. Відео зберігаються в хмарі, не в телефоні.": "Решение всегда за тренером: AI только подсказывает, на что обратить внимание. Видео хранятся в облаке, не в телефоне.", "Покажіть техніку Ірині": "Покажите технику Ирине", "Відео надіслано. Ірина перегляне і відповість.": "Видео отправлено. Ирина посмотрит и ответит.", "Зніміть 10–20 секунд вправи на телефон. Це за бажанням.": "Снимите 10–20 секунд упражнения на телефон. Это по желанию.", "Зняти або вибрати відео": "Снять или выбрать видео", "Відео надіслано Ірині": "Видео отправлено Ирине","Скоро": "Скоро", "Фото-щоденник харчування · сьогодні": "Фото-дневник питания · сегодня", "Разом за фото": "Итого по фото", "Вечеря дала майже половину денних калорій. Можна підказати Олені заміну.": "Ужин дал почти половину дневных калорий. Можно подсказать Елене замену.", "Олено, піцу на вечерю краще замінити на хек з овочами, або хоча б 2 шматки замість 3 😉": "Елена, пиццу на ужин лучше заменить на хек с овощами, или хотя бы 2 куска вместо 3 😉", "Демо: AI за фото оцінює калорії приблизно, клієнт може виправити грами. Цифри тут показові.": "Демо: AI по фото оценивает калории приблизительно, клиент может исправить граммы. Цифры здесь показательные.", "AI розпізнає страву…": "AI распознаёт блюдо…", "Вівсянка з бананом і горіхами": "Овсянка с бананом и орехами", "Демо: тут показано приклад результату. У повній версії AI порахує саме вашу страву.": "Демо: здесь показан пример результата. В полной версии AI посчитает именно ваше блюдо.", "Демо: цифри показові, у повній версії їх рахує AI.": "Демо: цифры показательные, в полной версии их считает AI.", "Додати в щоденник": "Добавить в дневник", "Фото-щоденник": "Фото-дневник", "Сфотографуйте їжу або надішліть скрін з FatSecret чи MyFitnessPal. Ірина побачить усе в одній стрічці.": "Сфотографируйте еду, AI посчитает калории, а Ирина увидит, что вы ели.", "Сфотографувати їжу": "Сфотографировать еду", "Спробувати на прикладі": "Попробовать на примере", "Додано в щоденник. Ірина це побачить.": "Добавлено в дневник. Ирина это увидит.", "Коментар надіслано Олені": "Комментарий отправлен Елене","Оплачено": "Оплачено", "Т": "Н", "Тренер · 38 тис. в Instagram": "Тренер · 38 тыс. в Instagram", "+ Запросити клієнта": "+ Пригласить клиента", "Не заповнює щоденник 3 дні. Виконання впало до 64%.": "Не заполняет дневник 3 дня. Выполнение упало до 64%.", "Надіслати нагадування": "Отправить напоминание", "Оплата 1 800 ₴ прострочена на 2 дні.": "Оплата 1 800 ₴ просрочена на 2 дня.", "Надіслати посилання на оплату": "Отправить ссылку на оплату", "Наступного тижня завершує програму: час запропонувати нову.": "На следующей неделе заканчивает программу: пора предложить новую.", "з": "из", "кг зараз": "кг сейчас", "кг від старту": "кг от старта", "ккал на день за планом": "ккал в день по плану", "тренування цього тижня": "тренировки на этой неделе", "Тиждень": "Неделя", "Ваші власні відео, без посилань на YouTube": "Ваши собственные видео, без ссылок на YouTube", "+ Нова програма": "+ Новая программа", "Бібліотека вправ": "Библиотека упражнений", "щойно завантажено": "только что загружено", "ваше відео": "ваше видео", "Вставте раціон, який ви зараз пишете у Word. Платформа сама зробить з нього план з калоріями.": "Вставьте рацион, который вы сейчас пишете в Word. Платформа сама сделает из него план с калориями.", "Демо: у прототипі калорії рахує невелика вбудована база з ~60 продуктів. У справжній версії це робитиме AI з повною базою продуктів.": "Демо: в прототипе калории считает небольшая встроенная база из ~60 продуктов (понимает украинский и русский текст). В настоящей версии это будет делать AI с полной базой продуктов.", "Не знайшла прийомів їжі. Почніть рядки зі слів Сніданок, Перекус, Обід, Вечеря.": "Не нашла приёмов пищи. Начните строки со слов Завтрак, Перекус, Обед, Ужин.", "білки / жири / вуглеводи, г": "белки / жиры / углеводы, г", "Клієнти платять напряму вам на рахунок ФОП. Платформа не бере відсоток.": "Клиенты платят напрямую вам на счёт ФЛП. Платформа не берёт процент.", "отримано у грудні": "получено в декабре", "очікується завтра": "ожидается завтра", "прострочено": "просрочено", "Підписки клієнтів": "Подписки клиентов", "Сума": "Сумма", "Як платять клієнти": "Как платят клиенты", "еквайринг": "эквайринг", "підключено": "подключено", "не підключено": "не подключено", "Автоматичне списання щомісяця і нагадування за 3 дні.": "Автоматическое списание каждый месяц и напоминание за 3 дня.", "Ваш тариф: Профі": "Ваш тариф: Профи", "499 ₴ на місяць, до 50 клієнтів. До 3 клієнтів безкоштовно.": "499 ₴ в месяц, до 50 клиентов. До 3 клиентов бесплатно.", "Середня оцінка 4,7 · показуються на вашій сторінці": "Средняя оценка 4,7 · показываются на вашей странице", "Приклади відгуків для прототипу.": "Примеры отзывов для прототипа.", "Ваша публічна сторінка": "Ваша публичная страница", "Посилання для шапки Instagram: програми, ціни, відгуки й кнопка «Почати».": "Ссылка для шапки Instagram: программы, цены, отзывы и кнопка «Начать».", "Що бачить клієнт": "Что видит клиент", "Працює як застосунок на телефоні (PWA), без App Store.": "Работает как приложение на телефоне (PWA), без App Store.", "Привіт, Олено": "Привет, Елена", "тиждень 5 з 12": "неделя 5 из 12", "Олено, супер тиждень! Сьогодні ноги: на румунській тязі тримай спину рівно, глянь моє відео.": "Елена, супер неделя! Сегодня ноги: на румынской тяге держи спину ровно, посмотри моё видео.", "День 2 · Ноги й сідниці": "День 2 · Ноги и ягодицы", "вправ · 45 хв · зал": "упражнений · 45 мин · зал", "Ноги й сідниці": "Ноги и ягодицы", "виконано": "выполнено", "Демо: тут грає відео тренера": "Демо: здесь играет видео тренера", "Завершити тренування": "Завершить тренировку", "План від Ірини": "План от Ирины", "Поради Ірини": "Советы Ирины", "Звіт за 5-й тиждень": "Отчёт за 5-ю неделю", "Вага сьогодні": "Вес сегодня", "Як самопочуття?": "Как самочувствие?", "Коментар для Ірини": "Комментарий для Ирины", "Супровід з Іриною Коваль": "Сопровождение с Ириной Коваль", "Щомісячна підписка": "Ежемесячная подписка", "Наступна оплата 28 грудня": "Следующая оплата 28 декабря", "Що вам подобається в роботі з Іриною?": "Что вам нравится в работе с Ириной?", "Не вдалося прочитати файл. Вставте текст вручну.": "Не удалось прочитать файл. Вставьте текст вручную.", "Не вдалося завантажити читач Word.": "Не удалось загрузить читалку Word.", "План надіслано Олені. Вона вже бачить його в застосунку.": "План отправлен Елене. Она уже видит его в приложении.", "Нагадування надіслано Юлії в Telegram": "Напоминание отправлено Юлии в Telegram", "Посилання на оплату надіслано Катерині": "Ссылка на оплату отправлена Екатерине", "Запросити клієнта": "Пригласить клиента", "Надішліть це посилання в Direct чи Telegram. Клієнт зареєструється й одразу потрапить у вашу програму.": "Отправьте эту ссылку в Direct или Telegram. Клиент зарегистрируется и сразу попадёт в вашу программу.", "Нова програма": "Новая программа", "У повній версії: вибираєте вправи зі своєї бібліотеки, задаєте підходи й повтори, копіюєте тижні.": "В полной версии: выбираете упражнения из своей библиотеки, задаёте подходы и повторы, копируете недели.", "Демо: тут відкривається ваше відео вправи": "Демо: здесь открывается ваше видео упражнения", "Тренування зараховано! Ірина це побачить.": "Тренировка засчитана! Ирина это увидит.", "Звіт надіслано Ірині": "Отчёт отправлен Ирине", "Оплата": "Оплата", "У справжній версії тут відкриється захищена сторінка оплати банку, а картка збережеться для щомісячного списання.": "В настоящей версии здесь откроется защищённая страница оплаты банка, а карта сохранится для ежемесячного списания.", "Прототип: гроші не списуються.": "Прототип: деньги не списываются.", "Дякуємо за відгук!": "Спасибо за отзыв!", "щойно": "только что", "Вагу збережено": "Вес сохранён", "😫 Важко": "😫 Тяжело", "🙂 Нормально": "🙂 Нормально", "💪 Чудово": "💪 Отлично", "Читаю документ…": "Читаю документ…", "Знаходжу продукти й грамовки…": "Нахожу продукты и граммовки…", "Рахую калорії та БЖВ…": "Считаю калории и БЖУ…", "Сьогодні: тренування дня, прийоми їжі з галочками, повідомлення від тренера.": "Сегодня: тренировка дня, приёмы пищи с галочками, сообщение от тренера.", "Тренування: кожна вправа з відео самого тренера.": "Тренировка: каждое упражнение с видео самого тренера.", "Харчування: план, який тренер зробив зі свого Word-файлу.": "Питание: план, который тренер сделал из своего Word-файла.", "Прогрес: вага, фото, настрій і звіт тренеру.": "Прогресс: вес, фото, настроение и отчёт тренеру.", "Оплата: щомісячна підписка й відгук.": "Оплата: ежемесячная подписка и отзыв.", "Ви": "Вы", "Оплачено ": "Оплачено "};
+const R=u=>lang=="ru"?(RU[u]??u):u;
+const tr=(u,e)=>lang=="en"?e:R(u);
+let lang="uk",role="coach",ctab="overview",ktab="today",sel=0;
+const t=k=>T[lang][k]??T.uk[k]??k;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Math.round(n).toLocaleString("uk-UA");
+const $=s=>document.querySelector(s);
+const app=$("#app");
+
+const CL=[
+{n:"Олена Гнатюк",p:"Схуднення 12 тижнів",w:5,of:12,c:92,w0:78.4,d:-4.2,pay:"ok",payT:"до 28 груд",note:"Сьогодні: фото й вага"},
+{n:"Марія Литвин",p:"Сильна спина",w:3,of:8,c:78,w0:66.0,d:-0.8,pay:"soon",payT:"завтра",note:"Вчора: тренування ✓"},
+{n:"Катерина Бойко",p:"Відновлення після пологів",w:9,of:12,c:85,w0:71.5,d:-5.1,pay:"late",payT:"прострочено 2 дні",note:"Сьогодні: звіт"},
+{n:"Анастасія Савчук",p:"Схуднення 12 тижнів",w:1,of:12,c:100,w0:82.0,d:-0.6,pay:"ok",payT:"до 3 січ",note:"Новий клієнт"},
+{n:"Юлія Мельник",p:"Схуднення 12 тижнів",w:6,of:12,c:64,w0:74.8,d:-2.3,pay:"ok",payT:"до 19 груд",note:"3 дні без щоденника"},
+{n:"Оксана Ткач",p:"Рельєф",w:7,of:10,c:95,w0:61.2,d:-2.0,pay:"ok",payT:"до 22 груд",note:"Сьогодні: звіт"},
+{n:"Дарина Кравець",p:"Схуднення 12 тижнів",w:11,of:12,c:88,w0:80.6,d:-7.4,pay:"ok",payT:"до 15 груд",note:"Сьогодні: фото"}];
+const payChip=c=>c.pay=="ok"?`<span class="chip c-ok">${tr("Оплачено","Paid")} ${esc(c.payT)}</span>`:c.pay=="soon"?`<span class="chip c-acc">${esc(c.payT)}</span>`:`<span class="chip c-warn">${esc(c.payT)}</span>`;
+const series=c=>{const a=[];let s=c.n.length*97;for(let i=0;i<=c.w;i++){s=s*16807%2147483647;const noise=i&&i<c.w?((s%100)/100-.5)*.5:0;a.push(+(c.w0+c.d*i/Math.max(c.w,1)+noise).toFixed(1))}return a};
+let olena=[78.4,77.6,77.1,76.0,75.3,74.2];
+const wts=i=>i==0?olena:series(CL[i]);
+
+const charts=new Map();
+const ro=new ResizeObserver(es=>es.forEach(e=>{const f=charts.get(e.target);if(f)f()}));
+function lineChart(el,v){const draw=()=>{const s=el.querySelector("svg"),W=el.clientWidth,H=el.clientHeight;if(!W)return;const L=40,R=52,Tp=16,B=26;const mn=Math.floor(Math.min(...v)-.5),mx=Math.ceil(Math.max(...v)+.5);const x=i=>L+(W-L-R)*(v.length>1?i/(v.length-1):.5),y=n=>Tp+(H-Tp-B)*(1-(n-mn)/(mx-mn));let g="";const st=Math.max(1,Math.round((mx-mn)/4));for(let n=mn;n<=mx;n+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(n)}" y2="${y(n)}" stroke="var(--line)"/><text x="${L-8}" y="${y(n)+4}" text-anchor="end">${n}</text>`;v.forEach((_,i)=>{if(W>=520||i%2==0||i==v.length-1)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${tr("Т","W")}${i}</text>`});const p=v.map((n,i)=>`${x(i)},${y(n)}`).join(" ");const area=`${x(0)},${H-B} ${p} ${x(v.length-1)},${H-B}`;const li=v.length-1;s.innerHTML=g+`<polygon points="${area}" fill="var(--acc)" opacity=".12"/><polyline points="${p}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`+v.map((n,i)=>`<circle cx="${x(i)}" cy="${y(n)}" r="${i==li?6:3.5}" fill="${i==li?"var(--acc)":"var(--bg)"}" stroke="var(--acc)" stroke-width="2"/>`).join("")+`<text x="${x(li)+10}" y="${y(v[li])+5}" style="fill:var(--ink);font-weight:700">${v[li]}</text>`};charts.set(el,draw);ro.observe(el);draw()}
+const hydrate=()=>{ro.disconnect();charts.clear();document.querySelectorAll("[data-chart]").forEach(el=>lineChart(el,JSON.parse(el.dataset.chart)))};
+const toast=m=>{const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),2600)};
+const sheet=h=>{const d=document.createElement("div");d.className="sheet";d.innerHTML=`<div>${h}<button class="btn wide" style="margin-top:14px" data-close>OK</button></div>`;d.addEventListener("click",e=>{if(e.target==d||e.target.dataset.close!==undefined)d.remove()});document.body.append(d)};
+
+/* ---------- food base for the demo converter (per 100 g; pc = grams per piece) ---------- */
+const FOOD=[["йогурт",66,9,2,4],["салат",17,0.9,0.2,3.5],["сирник",220,15,9,20,60],["сырник",220,15,9,20,60],["творог",121,17,5,1.8],["твердый сыр",350,25,27,0],["сыр",350,25,27,0],["брокколи",34,2.8,0.4,7],["масл",899,0,100,0],["овсян",366,12,6,60],["яблок",52,0.3,0.2,14,180],["миндал",579,21,50,22],["индейк",114,22,2,0],["курин",113,23.6,1.9,0.4],["куриц",113,23.6,1.9,0.4],["огур",15,0.7,0.1,3.6,120],["хлеб",247,13,3.4,41,30],["картоф",77,2,0.1,17,100],["кефир",40,3,1,4],["орех",654,15,65,14],["чечевиц",352,24,1,60],["морков",41,0.9,0.2,9.6,80],["тыкв",26,1,0.1,6.5],["протеин",380,75,5,8],["твердий сир",350,25,27,0],["броколі",34,2.8,0.4,7],["олія",899,0,100,0],["олії",899,0,100,0],["оливков",899,0,100,0],["кисломолочн",121,17,5,1.8],["сир",121,17,5,1.8],["салат",17,0.9,0.2,3.5],["вівсян",366,12,6,60],["банан",89,1.1,0.3,23,120],["йогурт",66,9,2,4],["яблук",52,0.3,0.2,14,180],["мигдал",579,21,50,22],["гречк",343,13,3.4,72],["філе індич",114,22,2,0],["індич",114,22,2,0],["куряч",113,23.6,1.9,0.4],["курк",113,23.6,1.9,0.4],["огір",15,0.7,0.1,3.6,120],["помідор",18,0.9,0.2,3.9,120],["хек",86,16.6,2.2,0],["рис",344,7.5,2.6,74],["яйц",157,12.7,11.5,0.7,55],["яйце",157,12.7,11.5,0.7,55],["хліб",247,13,3.4,41,30],["авокадо",160,2,14.7,8.5,150],["лосос",208,20,13,0],["картопл",77,2,0.1,17,100],["кефір",40,3,1,4],["молок",52,3,2.5,4.7],["горіх",654,15,65,14],["мед",304,0.3,0,82],["ягод",50,1,0.3,12],["сочевиц",352,24,1,60],["макарон",350,12,1.5,71],["сметан",162,2.6,15,3],["тунц",116,26,1,0],["тунец",116,26,1,0],["капуст",27,1.8,0.1,4.7],["морк",41,0.9,0.2,9.6,80],["гарбуз",26,1,0.1,6.5],["протеїн",380,75,5,8],["апельсин",47,0.9,0.1,12,180],["груш",57,0.4,0.1,15,170],["сирник",220,15,9,20,60],["омлет",154,10,12,1.5],["хумус",166,8,9.6,14]];
+const MEALS=[["второй завтрак","Второй завтрак"],["завтрак","Завтрак"],["полдник","Полдник"],["обед","Обед"],["ужин","Ужин"],["сніданок","Сніданок"],["другий сніданок","Другий сніданок"],["перекус","Перекус"],["полуденок","Полуденок"],["обід","Обід"],["вечеря","Вечеря"]];
+function parseDiet(txt){const out={meals:[],tips:[],target:null};let cur=null;const m0=txt.match(/(\d{3,4})\s*ккал/i);if(m0)out.target=+m0[1];
+ for(let raw of txt.split(/\n+/)){let l=raw.replace(/^[\s•\-–*·\d.)]+(?=[а-яіїєґa-z])/i,"").trim();if(!l)continue;const low=l.toLowerCase();const mh=MEALS.find(([k])=>low.startsWith(k));
+  if(mh){cur={name:mh[1],items:[]};out.meals.push(cur);l=l.slice(mh[0].length).replace(/^[\s:\-–—.]+/,"");if(!l)continue}
+  if(!cur){out.tips.push(l);continue}
+  const parts=l.split(/[,;+]|\sта\s/);let hit=false;
+  for(let p of parts){p=p.trim();if(!p)continue;const pl=p.toLowerCase();const f=FOOD.find(f=>pl.includes(f[0]));
+   const q=pl.match(/(\d+(?:[.,]\d+)?)\s*(г|гр|грам\S*|мл|шт|ч\.?\s?л\.?|ст\.?\s?л\.?)(?![а-яіїєґё])/);
+   let g=null,qty="";if(q){const n=parseFloat(q[1].replace(",","."));const u=q[2];if(/^ч/.test(u))g=n*5;else if(/^ст/.test(u))g=n*15;else if(u=="шт")g=n*(f&&f[5]||100);else g=n;qty=q[0]}else if(f&&f[5]){g=f[5];qty="1 шт"}
+   let name=p.replace(q?q[0]:"","").replace(/\(.*?\)/g,"").replace(/\s{2,}/g," ").replace(/[\s\-–:]+$/,"").trim();name=name.charAt(0).toUpperCase()+name.slice(1);
+   if(f&&g){hit=true;cur.items.push({name,g,qty,k:f[1]*g/100,P:f[2]*g/100,F:f[3]*g/100,C:f[4]*g/100})}else if(f||q){hit=true;cur.items.push({name,g:null,qty,k:0,unk:1})}
+  }
+  if(!hit&&parts.length==1&&cur.items.length==0)out.tips.push(l)}
+ out.meals=out.meals.filter(m=>m.items.length);return out}
+const DIET_RU=`Рацион для Елены, примерно 1600 ккал
+Пить 2 л воды в день!!
+Сладкое только в выходные, 1 раз
+
+Завтрак: овсяная каша на воде 50 г + банан 1 шт, греческий йогурт 150 г
+Перекус - яблоко 1 шт, миндаль 20 г
+Обед: гречка 60г (сухой вес), куриное филе 150 г, салат из огурца и помидора 200 г, оливковое масло 1 ч.л.
+Полдник: творог 5% 150 г, ягоды 100 г
+Ужин: хек запечённый 180 г, брокколи 200 г, рис бурый 40 г`;
+let DIET=`Раціон для Олени, приблизно 1600 ккал
+Пити 2 л води на день!!
+Солодке тільки у вихідні, 1 раз
+
+Сніданок: вівсяна каша на воді 50 г + банан 1 шт, грецький йогурт 150 г
+Перекус - яблуко 1 шт, мигдаль 20 г
+Обід: гречка 60г (суха вага), куряче філе 150 г, салат з огірка і помідора 200 г, олія оливкова 1 ч.л.
+Полуденок: сир кисломолочний 5% 150 г, ягоди 100 г
+Вечеря: хек запечений 180 г, броколі 200 г, рис бурий 40 г`;
+const DIET_UK=DIET;
+let plan=parseDiet(DIET),busy=false;
+const sum=(m,k)=>m.items.reduce((a,b)=>a+(b[k]||0),0);
+
+/* ---------- coach views ---------- */
+const NAV=[["overview",""],["reports","7"],["chat","2"],["clients",""],["programs",""],["nutrition","AI"],["payments",""],["reviews","3"],["settings",""]];
+function coach(){const side=`<nav class="side"><div class="who"><b>Ірина Коваль</b>${tr("Тренер · 38 тис. в Instagram","Coach · 38k on Instagram")}</div>${NAV.filter(([k])=>k!="chat"||F.chat).map(([k,b])=>`<button class="nav ${ctab==k?"on":""}" data-tab="${k}">${t(k)}${b?`<em>${b}</em>`:""}</button>`).join("")}</nav>`;
+ app.innerHTML=`<div class="coach">${side}<section class="main">${({chat:ch,reports:rp,settings:st,overview:ov,clients:cl,programs:pr,nutrition:nu,payments:pa,reviews:rv})[ctab]()}</section></div>`;hydrate()}
+function ov(){return `<div class="hd"><div><h1>${t("hello")}</h1><p>${t("today")}</p></div><button class="btn" data-act="invite">${tr("+ Запросити клієнта","+ Invite client")}</button></div>
+<div class="kpis"><div class="kpi"><b>7</b><span>${t("active")}</span></div><div class="kpi"><b>9 000 ₴</b><span>${t("income")}</span></div><div class="kpi"><b>4</b><span>${t("reports")}</span></div><div class="kpi"><b>2</b><span>${t("attention")}</span></div></div>
+${F.digest?digest():""}<div class="grid2"><div class="panel"><h2>${t("allClients")}</h2>${table()}</div><div class="panel"><h2>${t("needs")}</h2>
+<div class="alert"><span class="dot"></span><div><b>Юлія Мельник</b><br>${tr("Не заповнює щоденник 3 дні. Виконання впало до 64%.","No diary for 3 days. Adherence dropped to 64%.")}<br><button class="btn ghost" style="margin-top:8px" data-act="nudge">${tr("Надіслати нагадування","Send a reminder")}</button></div></div>
+<div class="alert"><span class="dot"></span><div><b>Катерина Бойко</b><br>${tr("Оплата 1 800 ₴ прострочена на 2 дні.","Payment of 1,800 ₴ is 2 days overdue.")}<br><button class="btn ghost" style="margin-top:8px" data-act="payLink">${tr("Надіслати посилання на оплату","Send payment link")}</button></div></div>
+<div class="alert"><span class="dot" style="background:var(--ok)"></span><div><b>Дарина Кравець</b><br>${tr("Наступного тижня завершує програму: час запропонувати нову.","Finishes the program next week: offer a new one.")}</div></div></div></div>`}
+function table(){return `<div class="scroll"><table><thead><tr><th>${t("name")}</th><th class="hide-s">${t("program")}</th><th>${t("week")}</th><th>${t("compl")}</th><th class="r">${t("weight")}</th><th class="hide-s">${t("pay")}</th></tr></thead><tbody>${CL.map((c,i)=>`<tr class="row" data-cl="${i}"><td><b>${c.n}</b><br><small style="color:var(--mut)">${c.note}</small></td><td class="hide-s">${c.p}</td><td class="nw">${c.w}/${c.of}</td><td class="nw"><span class="bar"><i style="width:${c.c}%"></i></span>${c.c}%</td><td class="r nw"><b>${c.d.toFixed(1).replace(".",",")} кг</b></td><td class="hide-s">${payChip(c)}</td></tr>`).join("")}</tbody></table></div>`}
+const DIA=[{d:"10 груд, 08:12",who:"c",tx:"Вага 74,2. Вчора тренування ног зробила повністю, сідниці горять 😅 Фото додала."},{d:"9 груд, 21:40",who:"c",tx:"Харчування 90%. На обід замість гречки був рис, бо не встигла приготувати."},{d:"9 груд, 22:05",who:"m",tx:"Рис ок, тільки ту саму вагу. Ти молодець, мінус кіло за тиждень!"},{d:"7 груд, 19:10",who:"c",tx:"Важко було без солодкого, але тримаюсь."}];
+let chSel=0,chTyping=-1,unread={0:1,2:1};
+const CH={0:[
+{who:"c",kind:"photo",em:"🍲",tx:"Обід: гречка з куркою і салат",d:"13:05"},
+{who:"m",q:"Обід, фото",tx:"Порція ідеальна 👌 Тільки олії в салат одну ложку, не дві.",d:"13:20"},
+{who:"c",tx:"Ірино, в магазині немає хека. Чим замінити на вечерю?",d:"17:42"},
+{who:"m",kind:"voice",len:"0:18",tx:"Голосове",d:"17:50"},
+{who:"m",tx:"Коротко: минтай або тріска, та сама вага. Або натисни ⇄ біля продукту в плані, там є заміни.",d:"17:51"},
+{who:"c",q:"Присідання з гантелями",tx:"Сьогодні взяла 10 кг замість 8, всі 4 підходи зробила 💪",d:"19:30"}],
+1:[{who:"c",tx:"Спина після тренування трохи тягне, це нормально?",d:"вчора"},{who:"m",tx:"Якщо тягне м'язи, то так. Якщо гострий біль, напиши, підберемо інші вправи.",d:"вчора"}],
+2:[{who:"c",tx:"Оплату зроблю в п'ятницю, можна?",d:"10:12"}],
+3:[{who:"m",tx:"Вітаю в програмі! Почни з вкладки «Сьогодні» 🙂",d:"пн"}],
+4:[{who:"m",tx:"Юліє, бачу 3 дні без щоденника. Все добре?",d:"вчора"}],
+5:[{who:"c",kind:"photo",em:"🥗",tx:"Вечеря",d:"20:15"}]};
+const AUTO_C=["Дякую! 🙏","Зрозуміла, так і зроблю","Добре, ввечері скину фото"],AUTO_M=["Супер, так тримати! 💪","Бачу, завтра трохи підкоригую план","Дякую, що написала! Відповім детальніше ввечері"];let autoI=0;
+const bub=(m,mine)=>`<div class="bub ${mine?"me":""}">${m.q?`<span class="q">${R("Відповідь на")}: ${esc(m.q)}</span>`:""}${m.kind=="photo"?`<span class="ph">${m.em}</span>`:""}${m.kind=="voice"?`<button class="vm" data-act="playvm">▶ <em>▂▅▇▃▆▂▅▇▃▂▅▆</em> ${m.len}</button>`:esc(m.tx)}<small>${m.d=="щойно"?R("щойно"):m.d}</small></div>`;
+function ch(){delete unread[chSel];const c=CL[chSel],msgs=CH[chSel]||[];
+return `<div class="hd"><div><h1>${t("chat")}</h1><p>${R("Пишіть клієнтам прямо в Trenuno. Повідомлення приходять клієнту пуш-сповіщенням. Чат можна вимкнути в Налаштуваннях.")}</p></div></div>
+<div class="chw"><div class="chl">${CL.map((x,i)=>{const l=(CH[i]||[]).slice(-1)[0];return `<button class="${i==chSel?"on":""}" data-chs="${i}"><b>${x.n}${unread[i]?"<i>1</i>":""}</b><span>${l?(l.who=="m"?R("Ви")+": ":"")+(l.kind=="voice"?"🎤 "+l.len:l.kind=="photo"?"📷 "+esc(l.tx):esc(l.tx)):"…"}</span></button>`}).join("")}</div>
+<div class="chp"><div class="chh"><div><b>${c.n}</b><small>${chSel==0?R("онлайн"):R("був(-ла) вчора")} · ${c.p}</small></div><button class="btn ghost" data-cl="${chSel}">${R("Відкрити картку")}</button></div>
+<div class="chbody">${msgs.map(m=>bub(m,m.who=="m")).join("")}${chTyping==chSel?`<div class="typing">${c.n.split(" ")[0]} ${R("друкує…")}</div>`:""}</div>
+<div class="chips">${["👍 Супер, так тримати!","Скинь, будь ласка, фото тарілки","Як самопочуття сьогодні?"].map(q=>`<button data-qr="${q}">${R(q)}</button>`).join("")}</div>
+<form class="chf" id="chForm"><button type="button" class="mic" data-act="recvm" title="${R("Записати голосове")}" aria-label="${R("Записати голосове")}">🎤</button><input id="chIn" placeholder="${R("Написати повідомлення…")}" aria-label="${R("Написати повідомлення…")}"><button class="btn">${t("send")}</button></form></div></div>`}
+function chSend(i,who,tx){(CH[i]=CH[i]||[]).push({who,tx,d:"щойно"});render();
+ if(i!=0)return;const other=who=="m"?"c":"m";setTimeout(()=>{chTyping=0;render()},700);
+ setTimeout(()=>{chTyping=-1;const a=other=="c"?AUTO_C:AUTO_M;CH[0].push({who:other,tx:a[autoI++%a.length],d:"щойно"});render()},2200)}
+function kChat(){if(!F.chat)return `<h1>${t("tChat")}</h1><p class="sub">${R("Чат вимкнено тренером")}</p>`;
+return `<div class="kchat"><h1>${t("tChat")}</h1><p class="sub">Ірина Коваль · ${R("Ваш тренер")}</p><div class="chbody">${(CH[0]||[]).map(m=>bub(m,m.who=="c")).join("")}${chTyping==0?`<div class="typing">Ірина ${R("друкує…")}</div>`:""}</div>
+<form class="chf" id="kchForm"><button type="button" class="mic" data-act="recvm" aria-label="${R("Записати голосове")}">🎤</button><input id="kchIn" placeholder="${R("Написати повідомлення…")}" aria-label="${R("Написати повідомлення…")}"><button class="btn">${t("send")}</button></form></div>`}
+
+function cl(){const c=CL[sel],v=wts(sel);return `<button class="btn ghost" data-tab="overview" style="margin-bottom:14px">${t("back")}</button>
+<div class="hd"><div><h1>${c.n}</h1><p>${c.p} · ${t("week").toLowerCase()} ${c.w} ${tr("з","of")} ${c.of} · ${t("compl").toLowerCase()} ${c.c}%</p></div>${payChip(c)}</div>
+<div class="kpis"><div class="kpi"><b>${v[v.length-1].toString().replace(".",",")}</b><span>${tr("кг зараз","kg now")}</span></div><div class="kpi"><b>${(v[v.length-1]-v[0]).toFixed(1).replace(".",",")}</b><span>${tr("кг від старту","kg since start")}</span></div><div class="kpi"><b>1 600</b><span>${tr("ккал на день за планом","kcal/day plan")}</span></div><div class="kpi"><b>3/3</b><span>${tr("тренування цього тижня","workouts this week")}</span></div></div>
+<div class="grid2"><div><div class="panel" style="margin-bottom:20px"><h2>${t("weightChart")}</h2><div class="fig" data-chart='${JSON.stringify(v)}'><svg></svg></div></div>
+${cmpPanel(c)}${logPanel()}${F.food?foodDay():""}${F.tech?techPanel():""}${F.health?actPanel():""}</div>
+<div class="panel"><h2>${t("diary")}</h2>${F.chat?`<button class="btn ghost" data-chs="${sel}" style="margin-bottom:10px">💬 ${R("Написати в чат")}</button>`:""}<div class="diary" id="dia">${DIA.map(e=>`<div class="entry ${e.who=="m"?"me":""}"><small>${e.who=="m"?R("Ви"):c.n.split(" ")[0]} · ${e.d}</small>${esc(e.tx)}</div>`).join("")}</div>
+${F.chat?`<form class="reply" id="rep"><input id="repIn" placeholder="${t("replyPh")}" aria-label="${t("replyPh")}"><button class="btn">${t("send")}</button></form>`:""}</div></div>`}
+const fig=s=>`<svg viewBox="0 0 60 120" preserveAspectRatio="xMidYMax meet"><g fill="var(--acc)" opacity=".35"><circle cx="30" cy="14" r="10"/><path d="M${30-14*s} 30 Q30 24 ${30+14*s} 30 L${30+12*s} 70 Q30 76 ${30-12*s} 70Z"/><path d="M${30-12*s} 68 L${30-9*s} 120 L28 120 L30 80 L32 120 L${30+9*s} 120 L${30+12*s} 68Z"/></g></svg>`;
+const EX=[["Присідання з гантелями","1:12"],["Румунська тяга","0:58"],["Випади назад","1:05"],["Ягідичний місток","0:47"],["Відведення ноги в кросовері","0:52"],["Тяга верхнього блока","1:01"],["Віджимання від лави","0:40"],["Планка","0:35"]];
+let myVids=[];
+function pr(){const P=[["Схуднення 12 тижнів","4 клієнти · 36 тренувань · 3 рази на тиждень"],["Сильна спина","1 клієнт · 24 тренування · зал"],["Відновлення після пологів","1 клієнт · 36 тренувань · вдома"],["Рельєф","1 клієнт · 30 тренувань · зал"]];
+return `<div class="hd"><div><h1>${t("programs")}</h1><p>${tr("Ваші власні відео, без посилань на YouTube","Your own videos, no YouTube links")}</p></div><button class="btn" data-act="newprog">${tr("+ Нова програма","+ New program")}</button></div>
+<div class="progs">${P.map(p=>`<div class="prog"><h3>${p[0]}</h3><p>${p[1]}</p><button class="btn ghost" style="margin-top:10px;background:var(--bg)" data-assign="${esc(p[0])}">${tr("Призначити клієнту","Assign to a client")}</button></div>`).join("")}</div>
+<div class="panel" style="margin-bottom:24px"><h2>${tr("Шаблони раціонів","Meal plan templates")}</h2><div class="progs" style="margin:0">${[["Схуднення 1 400 ккал","5 прийомів їжі · без лактози"],["Схуднення 1 600 ккал","5 прийомів їжі · з Word Олени"],["Набір 2 200 ккал","6 прийомів їжі · багато білка"]].map(p=>`<div class="prog"><h3>${p[0]}</h3><p>${p[1]}</p><button class="btn ghost" style="margin-top:10px;background:var(--bg)" data-assign="${esc(p[0])}">${tr("Призначити клієнту","Assign to a client")}</button></div>`).join("")}</div><p class="demo">${tr("Шаблон призначається за кілька кліків, потім можна підправити цифри під конкретного клієнта.","Assign a template in a few clicks, then tweak the numbers for the client.")}</p></div>
+<div class="panel"><h2>${tr("Бібліотека вправ","Exercise library")} · ${EX.length+myVids.length}</h2><div class="lib">
+<label class="upl"><input type="file" accept="video/*" id="vidIn">${t("uploadVid")}<br>MP4, MOV</label>
+${myVids.map(v=>`<div class="vid"><div class="th"><video src="${v.u}" controls playsinline></video></div><b>${esc(v.n)}</b><span>${tr("щойно завантажено","just uploaded")}</span></div>`).join("")}
+${EX.map(e=>`<button class="vid" data-act="play"><div class="th"><small>${e[1]}</small></div><b>${e[0]}</b><span>${tr("ваше відео","your video")}</span></button>`).join("")}</div></div>`}
+function nu(){return `<div class="hd"><div><h1>${t("nutrition")}</h1><p>${tr("Вставте раціон, який ви зараз пишете у Word. Платформа сама зробить з нього план з калоріями.","Paste the diet you already write in Word. The app turns it into a plan with calories.")}</p></div></div>
+<div class="conv"><div class="doc"><h2 style="font-size:17px;margin-bottom:10px">${t("docTitle")}</h2><textarea id="dietIn" aria-label="${t("docTitle")}">${esc(DIET)}</textarea>
+<div class="acts"><button class="btn" data-act="convert">${t("convert")}</button><label class="btn ghost">${t("upload")}<input type="file" accept=".docx" id="docx"></label></div>
+<p class="demo">${tr("Демо: у прототипі калорії рахує невелика вбудована база з ~60 продуктів. У справжній версії це робитиме AI з повною базою продуктів.","Demo: here a small built-in list of ~60 foods does the maths. The real version uses AI and a full food database.")}</p></div>
+<div class="res" id="res">${busy?`<div class="busy"><i></i><span id="stp">Читаю документ…</span></div>`:planHtml()}</div></div>`}
+function planHtml(){if(!plan.meals.length)return `<div class="panel">${tr("Не знайшла прийомів їжі. Почніть рядки зі слів Сніданок, Перекус, Обід, Вечеря.","No meals found. Start lines with Breakfast/Lunch... in Ukrainian: Сніданок, Обід, Вечеря.")}</div>`;
+const all={items:plan.meals.flatMap(m=>m.items)};const K=sum(all,"k"),P=sum(all,"P"),F=sum(all,"F"),C=sum(all,"C");
+return `<div class="tot"><div><b>${fmt(K)}</b><span>${t("kcal")} ${plan.target?`· ${t("target")} ${fmt(plan.target)}`:""}</span></div><div><b style="font-size:22px">${fmt(P)} / ${fmt(F)} / ${fmt(C)}</b><span>${tr("білки / жири / вуглеводи, г","protein / fat / carbs, g")}</span></div></div>
+${plan.meals.map(m=>`<div class="meal"><h3>${m.name}<span>${fmt(sum(m,"k"))} ${t("kcal")}</span></h3>${m.items.map(i=>`<div class="it"><span>${esc(i.name)}</span><span class="m">${i.g?fmt(i.g)+" г":esc(i.qty)}</span><span class="k">${i.unk?`<span class="chip c-warn">${t("notFound")}</span>`:fmt(i.k)+" "+t("kcal")}</span></div>`).join("")}</div>`).join("")}
+${plan.tips.length?`<b style="font-size:14px">${t("tipsT")}</b><ul class="tips">${plan.tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
+<button class="btn wide" style="margin-top:14px" data-act="sendPlan">${t("sendPlan")}</button>`}
+function pa(){const paid=CL.filter(c=>c.pay=="ok").length;return `<div class="hd"><div><h1>${t("payments")}</h1><p>${tr("Клієнти платять напряму вам на рахунок ФОП. Платформа не бере відсоток.","Clients pay straight to your account. The platform takes no cut.")}</p></div></div>
+<div class="kpis"><div class="kpi"><b>${fmt(paid*1800)} ₴</b><span>${tr("отримано у грудні","received in December")}</span></div><div class="kpi"><b>1 800 ₴</b><span>${tr("очікується завтра","expected tomorrow")}</span></div><div class="kpi"><b>1 800 ₴</b><span>${tr("прострочено","overdue")}</span></div></div>
+<div class="grid2"><div class="panel"><h2>${tr("Підписки клієнтів","Subscriptions")}</h2><div class="scroll"><table><thead><tr><th>${t("name")}</th><th class="r">${tr("Сума","Price")}</th><th>${t("pay")}</th></tr></thead><tbody>${CL.map(c=>`<tr><td>${c.n}</td><td class="r nw">1 800 ₴</td><td>${payChip(c)}</td></tr>`).join("")}</tbody></table></div></div>
+<div><div class="panel" style="margin-bottom:16px"><h2>${tr("Як платять клієнти","How clients pay")}</h2><p style="margin:0 0 10px">monobank ${tr("еквайринг","acquiring")} <span class="chip c-ok">${tr("підключено","connected")}</span></p><p style="margin:0 0 10px">LiqPay <span class="chip c-acc">${tr("не підключено","not connected")}</span></p><p style="margin:0;color:var(--mut);font-size:14px">${tr("Автоматичне списання щомісяця і нагадування за 3 дні.","Automatic monthly charge and a reminder 3 days before.")}</p></div>
+<div class="panel" style="background:var(--acc2);border:0"><h2>${tr("Ваш тариф: Профі","Your plan: Pro")}</h2><p style="margin:0;font-size:15px">${tr("499 ₴ на місяць, до 50 клієнтів. До 3 клієнтів безкоштовно.","499 ₴ a month, up to 50 clients. Free for up to 3 clients.")}</p></div></div></div>`}
+function rv(){const R=[["Олена Г.",5,"Вперше схудла без зривів. Зручно, що все в одному місці: і тренування, і раціон."],["Оксана Т.",5,"Відео з технікою від Ірини рятують, коли тренуюсь сама в залі."],["Марія Л.",4,"Подобається щоденник. Хотілося б більше рецептів."]];
+return `<div class="hd"><div><h1>${t("reviews")}</h1><p>${tr("Середня оцінка 4,7 · показуються на вашій сторінці","4.7 average · shown on your public page")}</p></div></div>
+<div class="grid2"><div>${R.map(r=>`<div class="panel" style="margin-bottom:12px"><b>${r[0]}</b> <span style="color:#f4b400">${"★".repeat(r[1])}</span><span style="color:var(--line)">${"★".repeat(5-r[1])}</span><p style="margin:6px 0 0">${r[2]}</p></div>`).join("")}<p class="demo">${tr("Приклади відгуків для прототипу.","Sample reviews for the prototype.")}</p></div>
+<div class="panel" style="background:var(--acc2);border:0"><h2>${tr("Ваша публічна сторінка","Your public page")}</h2><p style="margin:0 0 10px">rytm.app/iryna.koval</p><p style="margin:0;color:var(--mut);font-size:15px">${tr("Посилання для шапки Instagram: програми, ціни, відгуки й кнопка «Почати».","Put this link in your Instagram bio: programs, prices, reviews and a Join button.")}</p></div></div>`}
+
+/* ---------- photo food diary (coming soon) ---------- */
+const FOODSVG={bowl:'<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#efe3d3"/><ellipse cx="60" cy="50" rx="44" ry="30" fill="#fff"/><ellipse cx="60" cy="47" rx="36" ry="22" fill="#e8cfa4"/><g fill="#f7e27a" stroke="#d9b94a"><circle cx="48" cy="42" r="7"/><circle cx="62" cy="38" r="7"/><circle cx="74" cy="46" r="7"/></g><g fill="#8a5a33"><ellipse cx="55" cy="54" rx="5" ry="3.5"/><ellipse cx="68" cy="56" rx="5" ry="3.5"/></g></svg>',
+plate:'<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#dfe8ec"/><ellipse cx="60" cy="47" rx="46" ry="32" fill="#fff"/><ellipse cx="45" cy="48" rx="20" ry="14" fill="#9b6b43"/><rect x="62" y="32" width="26" height="16" rx="6" fill="#e9c08f"/><g fill="#5fae5b"><circle cx="70" cy="58" r="6"/><circle cx="80" cy="56" r="5"/></g><circle cx="74" cy="64" r="5" fill="#e5533d"/></svg>',
+pizza:'<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#f3e0d6"/><circle cx="60" cy="46" r="36" fill="#e0a14a"/><circle cx="60" cy="46" r="30" fill="#f0c04f"/><g fill="#c9382a"><circle cx="48" cy="36" r="5"/><circle cx="70" cy="34" r="5"/><circle cx="56" cy="56" r="5"/><circle cx="74" cy="54" r="5"/></g><path d="M60 46 L96 40 A36 36 0 0 1 90 66Z" fill="#f3e0d6"/></svg>'};
+const SNAPS=[{t:"08:10",n:"Вівсянка з бананом і горіхами",k:420,m:"Б 12 · Ж 14 · В 62",i:"bowl"},{t:"13:30",n:"Гречка з куркою і салатом",k:540,m:"Б 42 · Ж 14 · В 60",i:"plate"},{t:"19:45",n:"Піца, 3 шматки",k:850,m:"Б 35 · Ж 36 · В 100",i:"pizza"}];
+const SOON=()=>`<span class="soon">${tr("Скоро","Coming soon")}</span>`;
+function foodDay(){const tot=SNAPS.reduce((a,b)=>a+b.k,0);return `<div class="panel" style="margin-top:20px"><h2>${tr("Фото-щоденник харчування · сьогодні","Photo food diary · today")}${SOON()}</h2>
+<div class="snaps">${SNAPS.map(x=>`<div class="snap">${FOODSVG[x.i]}<div><small>${x.t}</small><b>${x.k} ${t("kcal")}</b>${x.n}<br><small>${x.m}</small></div></div>`).join("")}</div>
+<div class="over"><span>${tr("Разом за фото","Total from photos")}: <b>${fmt(tot)}</b> ${tr("з","of")} 1 600 ${t("kcal")}</span><span class="chip c-warn">+${fmt(tot-1600)} ${t("kcal")}</span></div>
+<div class="tip">${tr("Вечеря дала майже половину денних калорій. Можна підказати Олені заміну.","Dinner was almost half of the day's calories. You can suggest a swap to Olena.")}</div>
+<form class="reply" id="foodRep" style="margin-top:0"><input id="foodIn" value="${esc(tr("Олено, піцу на вечерю краще замінити на хек з овочами, або хоча б 2 шматки замість 3 😉","Olena, swap the pizza for fish and veg at dinner, or at least 2 slices instead of 3 😉"))}" aria-label="comment"><button class="btn">${t("send")}</button></form>
+<p class="demo">${tr("Демо: AI за фото оцінює калорії приблизно, клієнт може виправити грами. Цифри тут показові.","Demo: AI estimates calories from the photo, the client can correct grams. Numbers here are illustrative.")}</p></div>`}
+let snap=null;
+function snapCard(){let body="";if(snap=="busy")body=`<div class="busy" style="padding:16px"><i></i>${tr("AI розпізнає страву…","AI is recognising the dish…")}</div>`;
+else if(snap)body=`<div class="snapRes">${snap.u?`<img src="${snap.u}" alt="">`:FOODSVG.bowl}<div><small>${tr("Вівсянка з бананом і горіхами","Oatmeal with banana and nuts")} · ~250 г</small><b>~420 ${t("kcal")}</b><small>Б 12 · Ж 14 · В 62</small></div></div><p class="demo">${snap.u?tr("Демо: тут показано приклад результату. У повній версії AI порахує саме вашу страву.","Demo: this is a sample result. The full version will analyse your actual dish."):tr("Демо: цифри показові, у повній версії їх рахує AI.","Demo: illustrative numbers, AI calculates them in the full version.")}</p><button class="btn wide" data-act="snapSave">${tr("Додати в щоденник","Add to diary")}</button>`;
+return `<div class="card"><h3>${tr("Фото-щоденник","Photo diary")}${SOON()}</h3><p class="sub" style="margin:0 0 10px">${tr("Сфотографуйте їжу, AI порахує калорії, а Ірина побачить, що ви їли.","Snap your meal or send a FatSecret / MyFitnessPal screenshot. Iryna sees it all in one feed.")}</p>${body||`<label class="btn wide" style="display:flex;justify-content:center;align-items:center">📷 ${tr("Сфотографувати їжу","Snap a meal")}<input type="file" accept="image/*" id="snapIn" hidden></label><button class="btn ghost wide" style="margin-top:8px" data-act="snapDemo">${tr("Спробувати на прикладі","Try an example")}</button>`}</div>`}
+const runSnap=u=>{snap="busy";render();setTimeout(()=>{snap={u};render()},1600)};
+
+/* ---------- technique videos + AI digest (coming soon) ---------- */
+const DIG=[[0,"Олена Гнатюк: вчора 1 810 ккал з 1 600, на вечерю піца"],[4,"Юлія Мельник: пропустила 2 тренування поспіль"],[0,"Олена Гнатюк: надіслала відео присідань, AI помітив, що коліна заходять всередину"],[1,"Марія Литвин: 3 дні поспіль менше 4 000 кроків і сон до 6 годин"],[6,"Дарина Кравець: вага стоїть 2 тижні, варто переглянути калорії"]];
+function digest(){return `<div class="dig"><h2>${tr("AI-підсумок ранку","Morning AI summary")}${SOON()}</h2>${DIG.map(([i,x])=>`<div class="row2"><span>${x}</span><button data-cl="${i}">${tr("Відкрити","Open")}</button></div>`).join("")}</div>`}
+const STEPS=[[9.2,7.1],[8.4,6.8],[10.1,7.4],[6.2,6.0],[11.3,7.2],[7.8,7.6],[9.6,7.0]];
+function actPanel(){const D=lang=="en"?["Thu","Fri","Sat","Sun","Mon","Tue","Wed"]:lang=="ru"?["Чт","Пт","Сб","Вс","Пн","Вт","Ср"]:["Чт","Пт","Сб","Нд","Пн","Вт","Ср"];return `<div class="panel" style="margin-top:20px"><h2>${tr("Кроки й сон за тиждень","Steps and sleep this week")}${SOON()}</h2>
+<div class="act">${STEPS.map((x,i)=>`<div><span>${x[0].toString().replace(".",",")}k</span><i class="${x[0]<8?"lo":""}" style="height:${x[0]/12*80}px"></i>${D[i]}</div>`).join("")}</div>
+<p style="margin:6px 0 0;font-size:15px">${tr("Ціль 8 000 кроків: виконано 5 з 7 днів. Сон у середньому 7 год 0 хв.","Goal 8,000 steps: met on 5 of 7 days. Average sleep 7 h 0 min.")}</p>
+<p class="demo">${tr("Дані з Apple Health чи Google Health Connect, лише з дозволу клієнта.","From Apple Health or Google Health Connect, only with the client's permission.")}</p></div>`}
+function healthCard(){return `<div class="card"><h3>${tr("Кроки й сон","Steps and sleep")}${SOON()}</h3><p class="sub" style="margin:0 0 10px">${tr("Сьогодні 6 240 кроків з 8 000 · сон 7 год 10 хв","Today 6,240 of 8,000 steps · slept 7 h 10 min")}</p><button class="btn ghost wide" data-act="health">${tr("Підключити Apple Health / Google Fit","Connect Apple Health / Google Fit")}</button></div>`}
+const F={food:1,tech:1,health:1,digest:1,reviews:1,chat:1};
+const FL=[["food","Фото-щоденник їжі","Клієнти фотографують їжу, AI рахує калорії, ви бачите день.","Photo food diary","Clients snap meals, AI counts calories, you see the day."],["tech","Відео техніки","Клієнти можуть надсилати 10–20 с вправи, AI дає попередню підказку.","Technique videos","Clients can send 10–20 s clips, AI gives a first hint."],["health","Кроки й сон","Дані з Apple Health / Google, лише з дозволу клієнта.","Steps and sleep","From Apple Health / Google, only with the client's permission."],["digest","AI-підсумок ранку","Щоранку короткий список: кому потрібна ваша увага.","Morning AI summary","Every morning: who needs your attention."],["chat","Чат з клієнтами","Листування в застосунку. Можна вимкнути, якщо вам зручніше Telegram.","Chat with clients","Messages in the app. Turn off if you prefer Telegram."],["reviews","Відгуки на вашій сторінці","Клієнти залишають відгуки, і їх видно на вашій публічній сторінці.","Reviews on your page","Clients leave reviews shown on your public page."]];
+function st(){return `<div class="hd"><div><h1>${t("settings")}</h1><p>${tr("Вирішуйте самі, що бачать ваші клієнти. Вимкнене зникає з їхнього застосунку.","You decide what your clients see. Anything off disappears from their app.")}</p></div></div>
+<div class="panel" style="max-width:760px"><h2>${tr("Функції для клієнтів","Features for clients")}</h2>${FL.map(x=>`<div class="tg"><div><b>${tr(x[1],x[3])}</b>${["food","tech","health","digest"].includes(x[0])?SOON():""}<small>${tr(x[2],x[4])}</small></div><button class="sw2 ${F[x[0]]?"on":""}" data-feat="${x[0]}" role="switch" aria-checked="${F[x[0]]?"true":"false"}" aria-label="${tr(x[1],x[3])}"></button></div>`).join("")}
+<p class="demo">${tr("Спробуйте: вимкніть функцію і перейдіть у «Я клієнт».","Try it: switch a feature off and open “I'm a client”.")}</p></div>`}
+let myTech=null;
+function techPanel(){return `<div class="panel" style="margin-top:20px"><h2>${tr("Відео техніки від клієнта","Technique videos from the client")}${SOON()}</h2><div class="tv"><div>${myTech?`<video src="${myTech}" controls playsinline></video>`:`<div class="th"><small>0:15</small></div>`}<p class="demo" style="margin-top:6px">${tr("Присідання з гантелями","Goblet squats")} · ${myTech?tr("щойно","just now"):tr("вчора, 18:40","yesterday, 18:40")}</p></div>
+<div><div class="ai"><b>${tr("Попередня оцінка AI","AI first look")}:</b> ${tr("глибина присідання добра, спина рівна. На 3-му і 4-му повторі коліна заходять всередину.","good depth, back straight. On reps 3 and 4 the knees cave in.")}</div>
+<form class="reply" id="techRep" style="margin-top:0"><input id="techIn" value="${esc(tr("Олено, техніка майже ідеальна! Думай про те, щоб розводити коліна в сторони, особливо в кінці підходу.","Olena, nearly perfect! Push your knees out, especially at the end of the set."))}" aria-label="comment"><button class="btn">${t("send")}</button></form>
+<p class="demo">${tr("Рішення завжди за тренером: AI лише підказує, на що звернути увагу. Відео зберігаються в хмарі, не в телефоні.","The coach always decides: AI only points out what to check. Videos are stored in the cloud, not on phones.")}</p></div></div></div>`}
+let sentTech=null;
+function techCard(){return `<div class="card" style="margin-top:14px"><h3>${tr("Покажіть техніку Ірині","Show Iryna your form")}${SOON()}</h3>${sentTech?`<video src="${sentTech}" controls playsinline style="width:100%;border-radius:12px;margin:8px 0"></video><p class="sub" style="margin:0">${tr("Відео надіслано. Ірина перегляне і відповість.","Video sent. Iryna will review and reply.")}</p>`:`<p class="sub" style="margin:0 0 10px">${tr("Зніміть 10–20 секунд вправи на телефон. Це за бажанням.","Film 10–20 seconds of the exercise. It's optional.")}</p><label class="btn ghost wide" style="display:flex;justify-content:center;align-items:center">🎥 ${tr("Зняти або вибрати відео","Film or choose a video")}<input type="file" accept="video/*" id="techVid" hidden></label>`}</div>`}
+
+/* ---------- pains: log, compare, check-in, feed, swaps ---------- */
+const HIST=[["8 кг × 12","6 кг × 12"],["10 кг × 10","8 кг × 10"],["6 кг × 12","4 кг × 12"],["20 кг × 15","15 кг × 15"],["—","—"],["40 с","30 с"]];
+const LOGT=[["Присідання з гантелями",[6,7,8,8,10]],["Румунська тяга",[8,8,10,10,12]],["Ягідичний місток",[15,15,20,20,22]],["Випади назад",[4,5,6,6,8]]];
+function logPanel(){return `<div class="panel" style="margin-top:20px"><h2>${tr("Журнал робочих ваг","Working weights log")}</h2><div class="scroll"><table><thead><tr><th>${tr("Вправа","Exercise")}</th>${[1,2,3,4,5].map(w=>`<th class="r">${tr("Т","W")}${w}</th>`).join("")}<th class="r">${tr("Зміна","Change")}</th></tr></thead><tbody>${LOGT.map(r=>`<tr><td>${r[0]}</td>${r[1].map(x=>`<td class="r nw">${x}</td>`).join("")}<td class="r nw dn">+${r[1][4]-r[1][0]} кг</td></tr>`).join("")}</tbody></table></div><p class="demo">${tr("Клієнт вписує вагу й повтори прямо під час тренування. Історія по кожній вправі завжди під рукою, без пошуку в чаті.","The client logs weight and reps during the workout. History per exercise, no chat scrolling.")}</p></div>`}
+let cmpA=1,cmpB=5;
+const MEAS=[["Талія, см",[78,77,76,75,74,73]],["Стегна, см",[102,101,100,100,99,98]],["Груди, см",[92,92,91,91,90,90]]];
+function cmpPanel(c){const W=[0,1,2,3,4,5].slice(0,c.w+1);const ph=w=>`<div class="ph">${fig(1.3-w*.06)}<span>${tr("Тиждень","Week")} ${w}</span></div>`;return `<div class="panel"><h2>${tr("Тіло: до і після","Body: before and after")}</h2>
+<div class="cmp">${ph(cmpA)}${ph(cmpB)}</div><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="wk">${W.map(w=>`<button class="${w==cmpA?"on":""}" data-ca="${w}">${tr("Т","W")}${w}</button>`).join("")}</div><div class="wk">${W.map(w=>`<button class="${w==cmpB?"on":""}" data-cb="${w}">${tr("Т","W")}${w}</button>`).join("")}</div></div>
+<table><tbody>${MEAS.map(m=>`<tr><td>${tr(m[0],m[0].replace("Талія","Waist").replace("Стегна","Hips").replace("Груди","Chest").replace("см","cm"))}</td><td class="r nw">${m[1][cmpA]}</td><td class="r nw">${m[1][cmpB]}</td><td class="r nw dn">${m[1][cmpB]-m[1][cmpA]}</td></tr>`).join("")}</tbody></table>
+<p class="demo">${tr("Фото тіла й заміри лежать окремо від фото їжі. Порівняння будь-яких двох тижнів в один дотик.","Body photos and measurements are kept apart from food photos. Compare any two weeks in one tap.")}</p></div>`}
+const SHOT='<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#e7e9ee"/><rect x="38" y="6" width="44" height="80" rx="6" fill="#fff" stroke="#c9ccd4"/><rect x="43" y="14" width="34" height="6" rx="2" fill="#7c8aa5"/><rect x="43" y="26" width="24" height="4" rx="2" fill="#c9ccd4"/><rect x="43" y="34" width="30" height="4" rx="2" fill="#c9ccd4"/><rect x="43" y="42" width="20" height="4" rx="2" fill="#c9ccd4"/><circle cx="60" cy="64" r="12" fill="none" stroke="#5fae5b" stroke-width="5"/></svg>';
+const FEED=[[0,"food","19:45","Піца, 3 шматки · ~850 ккал","pizza"],[2,"shot","21:10","Скрін підсумку дня: 1 540 ккал · Б 98 · Ж 52 · В 160",""],[5,"work","18:30","Тренування «Рельєф, день 3» виконано: тяга 30 кг × 10 (+2,5 кг)",""],[0,"tech","18:40","Відео: присідання з гантелями, 0:15",""],[3,"food","13:20","Гречка з куркою і салатом · ~540 ккал","plate"],[1,"check","10:05","Щотижневий чекін: 65,2 кг, талія 70 см, сон 3/5, стрес 4/5",""],[6,"food","08:15","Вівсянка з бананом і горіхами · ~420 ккал","bowl"],[4,"miss","—","Сьогодні ще не надіслала жодного звіту",""]];
+let seen=new Set([6]),onlyNew=false;
+const FT={food:["Фото їжі","Food photo"],shot:["Скрін з FatSecret / MyFitnessPal","FatSecret / MyFitnessPal screenshot"],work:["Тренування","Workout"],tech:["Відео техніки","Technique video"],check:["Щотижневий чекін","Weekly check-in"],miss:["Немає звіту","No report"]};
+function rp(){const left=FEED.filter((_,i)=>!seen.has(i)).length;return `<div class="hd"><div><h1>${t("reports")}</h1><p>${tr("Усі фото їжі, скріни, тренування й чекіни за день в одній стрічці, а не в 15 чатах","All meal photos, screenshots, workouts and check-ins of the day in one feed, not 15 chats")}</p></div><span class="chip ${left?"c-warn":"c-ok"}">${tr("Не переглянуто","Unreviewed")}: ${left} ${tr("з","of")} ${FEED.length}</span></div>
+<div class="wk" style="margin-bottom:14px"><button class="${onlyNew?"":"on"}" data-fl="0">${tr("Усі","All")}</button><button class="${onlyNew?"on":""}" data-fl="1">${tr("Лише не переглянуті","Unreviewed only")}</button></div>
+<div class="feed">${FEED.map((f,i)=>onlyNew&&seen.has(i)?"":`<div class="fi ${seen.has(i)?"done":""}">${f[4]?FOODSVG[f[4]]:f[1]=="shot"?SHOT:`<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="${f[1]=="miss"?"#f6e3c8":"#f3e6ec"}"/><text x="60" y="54" text-anchor="middle" style="font:700 30px Onest,sans-serif;fill:#26131f;stroke:none">${f[1]=="work"?"💪":f[1]=="tech"?"▶":f[1]=="check"?"📋":"!"}</text></svg>`}
+<div><div class="ftop"><b>${CL[f[0]].n}</b><small style="color:var(--mut)">${tr(FT[f[1]][0],FT[f[1]][1])} · ${f[2]}</small></div><div style="font-size:15px;margin-top:4px">${f[3]}</div>
+<div class="acts2">${seen.has(i)?`<span class="chip c-ok">✓ ${tr("Переглянуто","Reviewed")}</span>`:`${["👍","🔥","💪"].map(r=>`<button class="re ${reacts[i]==r?"on":""}" data-re="${i}|${r}" aria-label="${r}">${r}</button>`).join("")}<button class="re" data-act="voice" aria-label="🎤">🎤</button><input placeholder="${tr("Короткий коментар…","Quick comment…")}" aria-label="comment"><button class="btn" data-seen="${i}">${tr("Переглянуто","Mark reviewed")}</button>`}</div></div></div>`).join("")}</div>`}
+const ALT=[[["гречк","Гречка",343],["рис","Рис бурий",344],["кіно","Кіноа",368],["булгур","Булгур",342]],[["кур","Куряче філе",113],["індич","Філе індички",114],["хек","Хек",86],["тріск","Тріска",78]],[["сир","Сир кисломолочний 5%",121],["йогурт","Грецький йогурт",66],["кефір","Кефір 1%",40]],[["яблук","Яблуко",52],["груш","Груша",57],["апельсин","Апельсин",47],["ягод","Ягоди",50],["банан","Банан",89]],[["броколі","Броколі",34],["цвітн","Цвітна капуста",25],["квасол","Стручкова квасоля",31]],[["мигдал","Мигдаль",579],["волоськ","Волоські горіхи",654],["кеш","Кеш'ю",553]]];
+const altFor=n=>{const l=n.toLowerCase();for(const g of ALT){const me=g.find(x=>l.includes(x[0]));if(me)return g.filter(x=>x!==me)}return null};
+function swapSheet(mi,ii){const it=plan.meals[mi].items[ii],al=altFor(it.name);if(!al)return;sheet(`<h3>${tr("Заміна","Swap")}: ${esc(it.name)}</h3><p class="sub" style="margin:0 0 8px">${tr("Та сама калорійність","Same calories")}: ${fmt(it.k)} ${t("kcal")}</p>${al.map(a=>`<button class="btn ghost wide" style="margin-top:8px" data-swp="${mi},${ii},${a[1]},${a[2]}">${a[1]} · ${fmt(it.k/a[2]*100)} г</button>`).join("")}`)}
+function doSwap(mi,ii,name,kc){const it=plan.meals[mi].items[ii];const g=it.k/kc*100;plan.meals[mi].items[ii]={...it,name,g,qty:""};document.querySelector(".sheet")?.remove();render();toast(tr("Замінено. Ірина побачить заміну.","Swapped. Iryna will see it."))}
+let sleepS=3,stressS=2,rest=0,tmrI=null;
+const fmtT=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,"0")}`;
+function startRest(){clearInterval(tmrI);if(rest>0){rest=0;render();return}rest=90;render();tmrI=setInterval(()=>{rest--;const e=document.getElementById("tmr");if(e)e.textContent=fmtT(Math.max(rest,0));if(rest<=0){clearInterval(tmrI);rest=0;render();toast(tr("Відпочинок завершено, наступний підхід!","Rest over, next set!"))}},1000)}
+const reacts={};
+/* ---------- client phone ---------- */
+const ICON={today:'<path d="M3 11l9-7 9 7v9H3z"/>',work:'<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',food:'<circle cx="12" cy="13" r="7"/><path d="M12 6V3"/>',prog:'<path d="M3 20l6-7 4 4 8-10"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',more:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/>'};
+const KT=[["today","tToday"],["work","tWork"],["food","tFood"],["chat","tChat"]];let meTab="prog";
+function kMe(){return `<div class="mehd"><span class="ava">ОГ</span><div><h1 style="margin:0">Олена Гнатюк</h1><p class="sub" style="margin:2px 0 0">${tr("Схуднення 12 тижнів · тиждень 5 з 12","Weight loss, 12 weeks · week 5 of 12")}</p><p class="sub" style="margin:2px 0 0">${tr("Тренер: Ірина Коваль","Coach: Iryna Koval")}</p></div></div>
+<div class="meseg">${[["prog","tProg"],["more","tMore"]].map(([k,l])=>`<button class="${meTab==k?"on":""}" data-me="${k}">${t(l)}</button>`).join("")}</div><div class="mesub">${meTab=="prog"?kProg():kMore()}</div>`}
+const WO=[["Присідання з гантелями","4 × 12 · 8 кг","1:12"],["Румунська тяга","3 × 10 · 10 кг","0:58"],["Випади назад","3 × 12 на кожну ногу","1:05"],["Ягідичний місток","4 × 15 · 20 кг","0:47"],["Відведення ноги в кросовері","3 × 15","0:52"],["Планка","3 × 40 с","0:35"]];
+let eaten=new Set([0,1]),doneEx=new Set([0]),playing=-1,mood=1,stars=0,photos=[];
+function client(){if(ktab=="prog"||ktab=="more"){meTab=ktab;ktab="me"}if(ktab=="chat"&&!F.chat)ktab="today";const KTv=KT.filter(([k])=>k!="chat"||F.chat);const scr={today:kToday,work:kWork,food:kFood,chat:kChat,me:kMe}[ktab]();
+app.innerHTML=`<div class="client"><div class="phone"><div class="sb"><span>9:41</span><span>●●● 87%</span></div><button class="mebtn ${ktab=="me"?"on":""}" data-k="me" aria-label="${tr("Мій кабінет","My profile")}" title="${tr("Мій кабінет","My profile")}"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button><div class="scr">${scr}</div><nav class="tabs" style="--nt:${KTv.length}">${KTv.map(([k,l])=>`<button class="${ktab==k?"on":""}" data-k="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${t(l)}</button>`).join("")}</nav></div>
+<div class="aside"><h2>${tr("Що бачить клієнт","What the client sees")}</h2><ol>${(lang=="en"?["Today: workout of the day, meals to tick off, a message from the coach.","Workout: each exercise with the coach's own video.","Food: the plan the coach made from their Word file.","Chat: messages with the coach, voice notes, replies to a specific meal photo or exercise.","Profile icon (top right): name, progress, weekly check-in, payment and review."]:["Сьогодні: тренування дня, прийоми їжі з галочками, повідомлення від тренера.","Тренування: кожна вправа з відео самого тренера.","Харчування: план, який тренер зробив зі свого Word-файлу.","Чат: листування з тренером, голосові, відповіді на конкретне фото їжі чи вправу.","Іконка профілю (вгорі праворуч): ім'я, прогрес, щотижневий звіт, оплата й відгук."].map(R)).map(x=>`<li>${x}</li>`).join("")}</ol><p>${tr("Працює як застосунок на телефоні (PWA), без App Store.","Works as an app on the phone (PWA), no App Store needed.")}</p></div></div>`;hydrate()}
+const mealsK=()=>plan.meals.map(m=>sum(m,"k"));
+function kToday(){const mk=mealsK(),tot=mk.reduce((a,b)=>a+b,0),got=[...eaten].reduce((a,i)=>a+(mk[i]||0),0),fr=tot?got/tot:0,R=38,Ci=2*Math.PI*R;
+return `<h1>${tr("Привіт, Олено","Hi, Olena")}</h1><p class="sub">${t("today")} · ${tr("тиждень 5 з 12","week 5 of 12")}</p>
+<div class="ring"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="${R}" fill="none" stroke="color-mix(in srgb,var(--bg) 25%,transparent)" stroke-width="9"/><circle cx="46" cy="46" r="${R}" fill="none" stroke="var(--acc)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${Ci*fr} ${Ci}" transform="rotate(-90 46 46)"/></svg><div><b>${fmt(got)} / ${fmt(tot)}</b><span>${t("kcal")} ${t("eaten")}</span></div></div>
+<div class="msg"><b>Ірина</b>${tr("Олено, супер тиждень! Сьогодні ноги: на румунській тязі тримай спину рівно, глянь моє відео.","Olena, great week! Today is legs: keep your back straight on the deadlift, watch my video.")}</div>
+${F.food?snapCard():""}
+<div class="card"><h3>${tr("День 2 · Ноги й сідниці","Day 2 · Legs and glutes")}</h3><p class="sub" style="margin:0 0 10px">${WO.length} ${tr("вправ · 45 хв · зал","exercises · 45 min · gym")}</p><button class="btn wide" data-k="work">${t("start")}</button></div>
+<div class="card"><h3>${t("tFood")}</h3>${plan.meals.map((m,i)=>`<button class="chk ${eaten.has(i)?"on":""}" data-eat="${i}"><i></i><div>${m.name}<small>${esc(m.items.map(x=>x.name).join(", "))}</small></div><span class="kc">${fmt(mk[i])}</span></button>`).join("")}</div>`}
+function kWork(){return `<h1>${tr("Ноги й сідниці","Legs and glutes")}</h1><p class="sub">${doneEx.size} ${tr("з","of")} ${WO.length} ${tr("виконано","done")}</p>
+<div class="timer"><span>⏱ ${tr("Відпочинок","Rest")}</span><b id="tmr">${fmtT(rest)}</b><button class="btn" style="min-height:36px;padding:6px 12px" data-act="rest">${rest>0?tr("Скинути","Reset"):"90 с"}</button></div>
+${playing>=0?`<div class="player"><b>▶ ${WO[playing][0]}</b><br>${tr("Демо: тут грає відео тренера","Demo: the coach's video plays here")} · ${WO[playing][2]}<div class="pb"><i></i></div></div>`:""}
+${WO.map((e,i)=>`<div class="ex"><button class="th" data-play="${i}" aria-label="▶ ${e[0]}"><small>${e[2]}</small></button><div><b>${e[0]}</b><small>${e[1]}</small><small>${tr("Минулого разу","Last time")}: ${HIST[i][0]} · ${tr("місяць тому","a month ago")}: ${HIST[i][1]}</small><div class="log"><input type="number" inputmode="decimal" placeholder="${tr("кг","kg")}" aria-label="kg"><span>×</span><input type="number" inputmode="numeric" placeholder="${tr("повт.","reps")}" aria-label="reps"></div></div><button class="chk ${doneEx.has(i)?"on":""}" data-ex="${i}" style="width:auto;border:0;min-height:44px" aria-label="✓"><i></i></button></div>`).join("")}
+<button class="btn wide" style="margin-top:12px" data-act="finish">${tr("Завершити тренування","Finish workout")}</button>${F.tech?techCard():""}`}
+function kFood(){return `<h1>${t("tFood")}</h1><p class="sub">${tr("План від Ірини","Plan from Iryna")} · ${fmt(mealsK().reduce((a,b)=>a+b,0))} ${t("kcal")}</p>
+<div class="msg"><b>${tr("Немає якогось продукту?","Missing a product?")}</b>${tr("Натисніть ⇄ і виберіть заміну з тією ж калорійністю. Не треба писати тренеру.","Tap ⇄ and pick a swap with the same calories. No need to message your coach.")}</div>
+${plan.meals.map((m,mi)=>`<div class="card"><h3 style="display:flex;justify-content:space-between">${m.name}<span style="color:var(--acc)">${fmt(sum(m,"k"))}</span></h3>${m.items.map((i,ii)=>`<div class="it sw"><span>${esc(i.name)}</span><span class="m">${i.g?fmt(i.g)+" г":esc(i.qty)}</span><span class="k">${i.unk?"?":fmt(i.k)}</span>${altFor(i.name)?`<button class="sw3" data-sw="${mi},${ii}" aria-label="⇄">⇄</button>`:"<span></span>"}</div>`).join("")}</div>`).join("")}
+${plan.tips.length?`<div class="msg"><b>${tr("Поради Ірини","Iryna's tips")}</b>${plan.tips.map(esc).join("<br>")}</div>`:""}`}
+function kProg(){const M=lang=="en"?["😫 Hard","🙂 OK","💪 Great"]:["😫 Важко","🙂 Нормально","💪 Чудово"].map(R);
+return `<h1>${t("tProg")}</h1><p class="sub">${tr("Щотижневий чекін · неділя","Weekly check-in · Sunday")}</p>
+${F.health?healthCard():""}
+<div class="card"><h3>${t("weight")}, кг</h3><div class="fig" style="height:170px" data-chart='${JSON.stringify(olena)}'><svg></svg></div>
+<form class="fld" id="wForm"><input id="wIn" type="number" step="0.1" min="30" max="250" inputmode="decimal" placeholder="${tr("Вага сьогодні","Today's weight")}" aria-label="${t("weight")}"><button class="btn">${t("save")}</button></form></div>
+<div class="card"><h3>${t("photos")}</h3><p class="sub" style="margin:0 0 8px">${tr("Спереду, збоку, ззаду. Ці фото бачить лише Ірина, окремо від фото їжі.","Front, side, back. Only Iryna sees these, separate from food photos.")}</p><div class="photos">${photos.map(u=>`<div class="ph"><img src="${u}" alt=""></div>`).join("")}${photos.length<3?[1,3].slice(0,3-photos.length).map((w,i)=>`<div class="ph">${fig(1.15-i*.08)}<span>${tr("Тиждень","Week")} ${w}</span></div>`).join(""):""}</div>
+<label class="btn ghost wide" style="display:flex;justify-content:center;align-items:center;margin-top:10px">${t("addPhoto")}<input type="file" accept="image/*" id="phIn" hidden></label></div>
+<div class="card"><h3>${tr("Заміри, см","Measurements, cm")}</h3><div class="fld"><input type="number" inputmode="decimal" placeholder="${tr("Талія","Waist")}" aria-label="waist"><input type="number" inputmode="decimal" placeholder="${tr("Стегна","Hips")}" aria-label="hips"><input type="number" inputmode="decimal" placeholder="${tr("Груди","Chest")}" aria-label="chest"></div></div>
+<div class="card"><h3>${tr("Сон за тиждень","Sleep this week")}</h3><div class="scale">${[1,2,3,4,5].map(n=>`<button class="${n==sleepS?"on":""}" data-sl="${n}">${n}</button>`).join("")}</div><h3>${tr("Рівень стресу","Stress level")}</h3><div class="scale">${[1,2,3,4,5].map(n=>`<button class="${n==stressS?"on":""}" data-stx="${n}">${n}</button>`).join("")}</div></div>
+<div class="card"><h3>${tr("Як самопочуття?","How do you feel?")}</h3><div class="moods">${M.map((m,i)=>`<button class="${mood==i?"on":""}" data-mood="${i}">${m}</button>`).join("")}</div>
+<div class="fld"><textarea rows="2" id="noteIn" placeholder="${tr("Коментар для Ірини","A note for Iryna")}" aria-label="note"></textarea></div><button class="btn wide" data-act="report">${t("report")}</button></div>`}
+function kMore(){return `<h1>${t("tMore")}</h1><p class="sub">${tr("Супровід з Іриною Коваль","Coaching with Iryna Koval")}</p>
+<div class="ring" style="display:block"><span>${tr("Щомісячна підписка","Monthly subscription")}</span><b style="font-size:32px">1 800 ₴</b><span>${tr("Наступна оплата 28 грудня","Next payment on 28 December")}</span></div>
+<button class="btn wide" data-act="pay" data-m="monobank">${t("payNow")} · monobank</button><button class="btn ghost wide" style="margin-top:8px" data-act="pay" data-m="LiqPay">${t("payNow")} · LiqPay</button>
+${F.reviews?`<div class="card" style="margin-top:16px"><h3>${t("leave")}</h3><div class="stars">${[1,2,3,4,5].map(n=>`<button class="${n<=stars?"on":""}" data-star="${n}" aria-label="${n}">★</button>`).join("")}</div>
+<div class="fld"><textarea rows="3" id="rvIn" placeholder="${tr("Що вам подобається в роботі з Іриною?","What do you like about working with Iryna?")}" aria-label="review"></textarea></div><button class="btn wide" data-act="review">${t("send")}</button></div>`:""}`}
+
+/* ---------- wiring ---------- */
+function render(){document.documentElement.lang=lang;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));document.querySelectorAll("#roleSw button").forEach(b=>b.classList.toggle("on",b.dataset.role==role));document.querySelectorAll("#langSw button").forEach(b=>b.classList.toggle("on",b.dataset.lang==lang));role=="coach"?coach():client();document.querySelectorAll(".chbody").forEach(b=>b.scrollTop=b.scrollHeight)}
+async function convert(){const ta=$("#dietIn");DIET=ta?ta.value:DIET;busy=true;render();const steps=lang=="en"?["Reading the document…","Finding foods and amounts…","Counting calories…"]:["Читаю документ…","Знаходжу продукти й грамовки…","Рахую калорії та БЖВ…"].map(R);for(const s of steps){const e=$("#stp");if(e)e.textContent=s;await new Promise(r=>setTimeout(r,550))}plan=parseDiet(DIET);busy=false;render()}
+function loadDocx(file){const go=()=>file.arrayBuffer().then(b=>window.mammoth.extractRawText({arrayBuffer:b})).then(r=>{DIET=r.value.trim();render();convert()}).catch(()=>toast(tr("Не вдалося прочитати файл. Вставте текст вручну.","Could not read the file. Paste the text instead.")));if(window.mammoth)return go();const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js";s.onload=go;s.onerror=()=>toast(tr("Не вдалося завантажити читач Word.","Could not load the Word reader."));document.head.append(s)}
+document.addEventListener("click",e=>{const b=e.target.closest("button,tr.row");if(!b)return;const d=b.dataset;
+ if(d.role){role=d.role;location.hash=role;render();return}
+ if(d.lang){lang=d.lang;if(DIET==DIET_UK||DIET==DIET_RU){DIET=lang=="ru"?DIET_RU:DIET_UK;plan=parseDiet(DIET)}render();return}
+ if(d.me){meTab=d.me;render();const s=$(".scr");if(s)s.scrollTop=0;return}
+ if(d.chs!==undefined){chSel=+d.chs;delete unread[chSel];ctab="chat";render();return}
+ if(d.qr){chSend(chSel,"m",R(d.qr));return}
+ if(d.act=="playvm"){toast(R("Демо: тут грає голосове повідомлення"));return}
+ if(d.act=="recvm"){toast(R("Демо: тут записується голосове повідомлення"));return}
+ if(d.tab){if(d.tab=="clients")sel=0;ctab=d.tab;render();return}
+ if(d.cl!==undefined){sel=+d.cl;ctab="clients";render();scrollTo(0,0);return}
+ if(d.k){ktab=d.k;render();const s=$(".scr");if(s)s.scrollTop=0;return}
+ if(d.eat!==undefined){const i=+d.eat;eaten.has(i)?eaten.delete(i):eaten.add(i);render();return}
+ if(d.ex!==undefined){const i=+d.ex;doneEx.has(i)?doneEx.delete(i):doneEx.add(i);render();return}
+ if(d.play!==undefined){playing=+d.play;render();return}
+ if(d.mood!==undefined){mood=+d.mood;render();return}
+ if(d.star){stars=+d.star;render();return}
+ if(d.assign){sheet(`<h3>${tr("Призначити","Assign")}: ${d.assign}</h3>${CL.slice(0,4).map(c=>`<button class="btn ghost wide" style="margin-top:8px" data-asg="${c.n}">${c.n}</button>`).join("")}`);return}
+ if(d.asg){document.querySelector(".sheet")?.remove();toast(tr("Призначено","Assigned")+": "+d.asg);return}
+ if(d.re){const [i,r]=d.re.split("|");reacts[i]=r;seen.add(+i);render();return}
+ if(d.act=="voice"){toast(tr("Демо: тут записується голосовий коментар","Demo: a voice comment is recorded here"));return}
+ if(d.act=="rest"){startRest();return}
+ if(d.ca!==undefined){cmpA=+d.ca;render();return}
+ if(d.cb!==undefined){cmpB=+d.cb;render();return}
+ if(d.seen!==undefined){seen.add(+d.seen);render();return}
+ if(d.fl!==undefined){onlyNew=d.fl=="1";render();return}
+ if(d.sw){const [a,b2]=d.sw.split(",").map(Number);swapSheet(a,b2);return}
+ if(d.swp){const q=d.swp.split(",");doSwap(+q[0],+q[1],q[2],+q[3]);return}
+ if(d.sl){sleepS=+d.sl;render();return}
+ if(d.stx){stressS=+d.stx;render();return}
+ if(d.feat){F[d.feat]=F[d.feat]?0:1;render();return}
+ if(d.act=="health"){sheet(`<h3>${tr("Кроки й сон","Steps and sleep")}</h3><p>${tr("У повній версії клієнт один раз дає дозвіл, і кроки, витрачені калорії та сон самі підтягуються з телефона чи годинника. Без дозволу тренер нічого не бачить.","In the full version the client grants permission once, and steps, calories burned and sleep sync from their phone or watch. Without permission the coach sees nothing.")}</p>`);return}
+ if(d.act=="snapDemo"){runSnap(null);return}
+ if(d.act=="snapSave"){snap=null;render();toast(tr("Додано в щоденник. Ірина це побачить.","Added to diary. Iryna will see it."));return}
+ const a=d.act,en=lang=="en";
+ if(a=="convert")convert();
+ else if(a=="sendPlan")toast(tr("План надіслано Олені. Вона вже бачить його в застосунку.","Plan sent to Olena. She sees it in the app now."));
+ else if(a=="nudge")toast(tr("Нагадування надіслано Юлії в Telegram","Reminder sent to Yulia in Telegram"));
+ else if(a=="payLink")toast(tr("Посилання на оплату надіслано Катерині","Payment link sent to Kateryna"));
+ else if(a=="invite")sheet(`<h3>${tr("Запросити клієнта","Invite a client")}</h3><p>${tr("Надішліть це посилання в Direct чи Telegram. Клієнт зареєструється й одразу потрапить у вашу програму.","Send this link in Instagram Direct or Telegram. They sign up and land in your program.")}</p><p><b>rytm.app/j/iryna-7k2</b></p>`);
+ else if(a=="newprog")sheet(`<h3>${tr("Нова програма","New program")}</h3><p>${tr("У повній версії: вибираєте вправи зі своєї бібліотеки, задаєте підходи й повтори, копіюєте тижні.","In the full version: pick exercises from your library, set sets and reps, copy weeks.")}</p>`);
+ else if(a=="play")toast(tr("Демо: тут відкривається ваше відео вправи","Demo: your exercise video opens here"));
+ else if(a=="finish"){doneEx=new Set(WO.map((_,i)=>i));render();toast(tr("Тренування зараховано! Ірина це побачить.","Workout done! Iryna will see it."))}
+ else if(a=="report")toast(tr("Звіт надіслано Ірині","Check-in sent to Iryna"));
+ else if(a=="pay")sheet(`<h3>${tr("Оплата","Payment")} · ${d.m}</h3><p>${tr("У справжній версії тут відкриється захищена сторінка оплати банку, а картка збережеться для щомісячного списання.","In the real version the bank's secure payment page opens here, and the card is saved for monthly charges.")}</p><p style="color:var(--mut);font-size:14px">${tr("Прототип: гроші не списуються.","Prototype: no money is charged.")}</p>`);
+ else if(a=="review"){stars=0;render();toast(tr("Дякуємо за відгук!","Thank you for the review!"))}
+});
+document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id=="techRep"){toast(tr("Коментар надіслано Олені","Comment sent to Olena"));return}
+ if(e.target.id=="foodRep"){toast(tr("Коментар надіслано Олені","Comment sent to Olena"));return}
+ if(e.target.id=="chForm"){const v=$("#chIn").value.trim();if(!v)return;chSend(chSel,"m",v);setTimeout(()=>$("#chIn")?.focus(),0);return}
+ if(e.target.id=="kchForm"){const v=$("#kchIn").value.trim();if(!v)return;chSend(0,"c",v);setTimeout(()=>$("#kchIn")?.focus(),0);return}
+ if(e.target.id=="rep"){const v=$("#repIn").value.trim();if(!v)return;DIA.unshift({d:tr("щойно","just now"),who:"m",tx:v});render()}
+ if(e.target.id=="wForm"){const v=parseFloat($("#wIn").value);if(!(v>30&&v<250))return;olena=[...olena,+v.toFixed(1)];render();toast(tr("Вагу збережено","Weight saved"))}});
+document.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+ if(e.target.id=="vidIn"){myVids.unshift({n:f.name.replace(/\.[^.]+$/,""),u:URL.createObjectURL(f)});render()}
+ if(e.target.id=="techVid"){sentTech=URL.createObjectURL(f);myTech=sentTech;render();toast(tr("Відео надіслано Ірині","Video sent to Iryna"));return}
+ if(e.target.id=="snapIn"){runSnap(URL.createObjectURL(f));return}
+ if(e.target.id=="phIn"){photos.unshift(URL.createObjectURL(f));photos=photos.slice(0,3);render()}
+ if(e.target.id=="docx")loadDocx(f)});
+document.addEventListener("input",e=>{if(e.target.id=="dietIn")DIET=e.target.value});
+const fromHash=()=>{const h=location.hash.slice(1);if(h=="client"||h=="coach")role=h};
+addEventListener("hashchange",()=>{fromHash();render()});
+fromHash();render();
+}
+</script>
+</body>
+</html>
