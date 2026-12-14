@@ -6,10 +6,10 @@
 <title>Trenuno: прототип для тренерів</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="/demo/manifest.webmanifest">
-<meta name="theme-color" content="#26131f">
+<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Trenuno">
 <link rel="apple-touch-icon" href="/demo/apple-touch-icon.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -323,6 +323,25 @@ html,body{max-width:100%;overflow-x:hidden}
 .wkph.pchk{background:#2f5d8a}.wkpn{margin:0 0 8px;font-size:14px;opacity:.9}
 
 .pmw{display:grid;gap:8px}.pmc{background:rgb(255 255 255/.18);border-radius:10px;padding:8px;font-size:15px}.wkph .pmc b{display:inline;font-size:24px;margin:0;line-height:1}.pmx{font-size:12px;opacity:.8}
+
+/* palette: white/#F8FAFC base, teal primary, coral accent, graphite text */
+:root{color-scheme:light;--bg:#ffffff;--ink:#1E293B;--mut:#64748B;--acc:#0D9488;--acc2:#E6F6F4;--card:#F8FAFC;--line:#E2E8F0;--soft:#E9F7F4;--hot:#F97316;--hot2:#FFF1E7;--ok:#10B981}
+.top{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+.res .tot,.ring,.dig,.timer,.wkp{background:var(--soft);color:var(--ink)}
+.sw{background:rgb(30 41 59/.06)}#langSw{border-color:var(--line)}
+.dig .row2{border-top-color:rgb(30 41 59/.08)}.dig .row2 button{background:#fff;color:var(--ink)}
+.wkbtns button{background:#fff;color:var(--ink)}.wkpl span{background:#fff}
+.ring circle:first-child{stroke:rgb(30 41 59/.08)}
+.phone{border-color:#CBD5E1}
+.th{background:linear-gradient(135deg,#5EEAD4,#0D9488)!important}
+.toast{background:#1E293B}
+/* coral accent, used sparingly: timers, start buttons, alerts, badges */
+.wkph{color:#fff}.wkph.work{background:var(--hot)}.wkph.rest{background:var(--ok)}.wkph.pchk{background:#3B82F6}
+[data-wk=start],.btn[data-k=work],[data-wk=done]{background:var(--hot)!important;color:#fff!important}
+.wkph [data-wk=done]{background:#fff!important;color:var(--hot)!important}
+.soon{background:var(--hot)}.nav em{background:var(--hot2);color:var(--hot)}.chl i{background:var(--hot)}
+.nav.on em{background:#fff;color:var(--hot)}
+.push b{color:var(--hot)}
 </style>
 </head>
 <body>
