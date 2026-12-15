@@ -1185,6 +1185,7 @@ addEventListener("change",e=>{const el=e.target;
  if(el.dataset.tex!==undefined&&el.files&&el.files[0]){const i=+el.dataset.tex;(CH[0]=CH[0]||[]).push({who:"c",q:WO[i][0],tx:"🎥 "+tr("Відео техніки","Technique video")+" · "+el.files[0].name,d:"щойно"});toast(tr("Відео надіслано Ірині в чат з позначкою","Video sent to Iryna in chat, tagged")+" «"+R(WO[i][0])+"»");el.value="";render()}});
 const fromHash=()=>{const h=location.hash.slice(1);if(h=="client"||h=="coach")role=h};
 addEventListener("hashchange",()=>{fromHash();render()});
+{const qm=new URLSearchParams(location.search).get("mode");if(qm=="nutri"||qm=="trainer"||qm=="both"){MODE=qm;foodOn=qm!="trainer"}}
 fromHash();render();
 }
 </script>

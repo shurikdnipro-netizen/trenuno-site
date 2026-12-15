@@ -51,7 +51,8 @@ const nutriApp = [
     <h1>Можливості {BRAND} для тренера і нутриціолога</h1>
     <p class="lead">Тренер чи нутриціолог веде клієнтів у кабінеті, а клієнт отримує тренування, харчування, схему БАДів і зв'язок з фахівцем у телефоні. Виберіть, хто ви, подивіться, як це виглядає, і скажіть, чого бракує саме вам.</p>
     <p style="display:flex;gap:12px;flex-wrap:wrap">
-      <a class="btn" href="/demo/">Спробувати демо</a>
+      <a class="btn" href="/demo/?mode=trainer">Демо для тренера</a>
+      <a class="btn" href="/demo/?mode=nutri">Демо для нутриціолога</a>
       <a class="btn ghost" href="#vidguk">Залишити відгук</a>
     </p>
     <p class="muted" style="font-size:15px">{BRAND} зараз у бета-тестуванні. Демо працює прямо в браузері, реєстрація не потрібна. Усі імена й цифри в ньому вигадані.</p>
@@ -65,6 +66,7 @@ const nutriApp = [
     <p class="muted" style="max-width:720px">Ведете і тренування, і харчування? Виберіть режим «Тренер + нутриціолог», і в кабінеті буде все з обох вкладок.</p>
 
     <div class="pane" id="trener">
+      <div class="demo-cta"><div><b>Демо для тренера</b><span class="muted">Кабінет тренера і застосунок клієнта, просто в браузері, без реєстрації.</span></div><a class="btn" href="/demo/?mode=trainer">Відкрити демо для тренера</a></div>
       <h2>Кабінет тренера</h2>
       <div class="feat">
         {coach.map((f) => (
@@ -90,6 +92,7 @@ const nutriApp = [
     </div>
 
     <div class="pane" id="nutriciolog">
+      <div class="demo-cta"><div><b>Демо для нутриціолога</b><span class="muted">Одразу відкривається в режимі «Тільки нутриціолог»: раціони, медкарта, БАДи і застосунок клієнта.</span></div><a class="btn" href="/demo/?mode=nutri">Відкрити демо для нутриціолога</a></div>
       <h2>Кабінет нутриціолога</h2>
       <div class="feat">
         {nutri.map((f) => (
@@ -143,7 +146,7 @@ const nutriApp = [
   <section class="wrap narrow">
     <h2>Скоро</h2>
     <p>Фото-щоденник їжі з підрахунком калорій через AI, відео техніки від клієнта з попередньою підказкою AI, кроки і сон з Apple Health і Google, AI-підсумок ранку для тренера. Що з цього вам потрібно найбільше? Напишіть у формі нижче.</p>
-    <p><a class="btn" href="/demo/">Відкрити демо</a></p>
+    <p style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn" href="/demo/?mode=trainer">Демо для тренера</a><a class="btn" href="/demo/?mode=nutri">Демо для нутриціолога</a><a class="btn ghost" href="/demo/">Тренер + нутриціолог</a></p>
   </section>
 
   <section class="wrap narrow">
@@ -167,6 +170,9 @@ const nutriApp = [
   #rezhymy { scroll-margin-top: 90px; }
   @media (max-width: 520px) { #rezhymy { scroll-margin-top: 150px; } .tabs { flex-wrap: nowrap; } .tab { padding: 9px 11px; font-size: 15px; white-space: nowrap; } }
   .modes { max-width: 860px; }
+  .demo-cta { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 16px 18px; border-radius: 14px; background: var(--acc2); border: 1px solid var(--line); margin: 8px 0 4px; }
+  .demo-cta b { display: block; font-size: 18px; }
+  .demo-cta span { font-size: 15px; }
   .shot figcaption { padding: 4px 6px 2px; }
   .shot h3 { margin: 12px 0 4px; font-size: 19px; }
   .shot p { margin: 0; font-size: 16px; }
