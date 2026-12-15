@@ -1,0 +1,7 @@
+# Короткі адреси для пересилання людям
+/demo-trener /demo/?mode=trainer 302
+/demo-trener/ /demo/?mode=trainer 302
+/demo-nutri /demo/?mode=nutri 302
+/demo-nutri/ /demo/?mode=nutri 302
+/foto /kalorii-po-foto/ 302
+/foto/ /kalorii-po-foto/ 302
