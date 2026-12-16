@@ -9,11 +9,24 @@ const posts = (Object.values(import.meta.glob('./statti/*.astro', { eager: true 
     <p class="lead">{BRAND} поєднує онлайн-тренерів і нутриціологів з людьми, які хочуть результату. Програма, меню і підтримка щотижня в одному застосунку.</p>
     <p style="display:flex;gap:12px;flex-wrap:wrap">
       <a class="btn" href="/pidbir-trenera/">Шукаю тренера</a>
-      <a class="btn ghost" href="/dlia-treneriv/">Я тренер</a>
+      <a class="btn ghost" href="/dlia-treneriv/">Я тренер або нутриціолог</a>
     </p>
   </section>
 
-  <section class="wrap">
+  <section class="wrap" id="demo">
+    <div class="cta" style="margin-top:0">
+      <h2 style="margin-top:0">Спробуйте {BRAND} просто зараз</h2>
+      <p class="muted">Живе демо в браузері, без реєстрації. Можна натискати все: кабінет фахівця і застосунок клієнта.</p>
+      <p style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:0">
+        <a class="btn" href="/demo/?mode=trainer">Демо для тренера</a>
+        <a class="btn" href="/demo/?mode=nutri">Демо для нутриціолога</a>
+        <a class="btn ghost" href="/mozhlyvosti/">Усі можливості зі скрінами</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="wrap" id="instrumenty">
+    <h2 style="margin-top:0">Безкоштовні інструменти</h2>
     <div class="grid">
       <a class="card" href="/kalkuliator-kalorii/" style="text-decoration:none;color:inherit">
         <h3 style="margin-top:0">Калькулятор калорій</h3>
@@ -25,6 +38,17 @@ const posts = (Object.values(import.meta.glob('./statti/*.astro', { eager: true 
         <p class="muted">Сфотографуйте тарілку, і побачите страву, калорії, білки, жири й вуглеводи. Розуміє борщ, вареники й деруни.</p>
         <span style="color:var(--acc)">Спробувати безкоштовно →</span>
       </a>
+      <a class="card" href="/kalkuliator-bilka/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">Калькулятор білка</h3>
+        <p class="muted">Скільки грамів білка на день потрібно саме вам, з урахуванням ваги, мети й тренувань.</p>
+        <span style="color:var(--acc)">Порахувати →</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2 style="margin-top:0">Тренерам, нутриціологам і клієнтам</h2>
+    <div class="grid">
       <a class="card" href="/pidbir-trenera/" style="text-decoration:none;color:inherit">
         <h3 style="margin-top:0">Підбір тренера</h3>
         <p class="muted">Розкажіть про свою мету, і ми порадимо тренера або нутриціолога, який працює онлайн.</p>
