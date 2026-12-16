@@ -496,6 +496,25 @@ html.dark .ring circle:first-child{stroke:rgb(255 255 255/.14)}
 .cres{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;margin-top:10px}.cres div{background:var(--card);border-radius:12px;padding:8px 10px}.cres small{display:block;color:var(--mut);font-size:12px}.cres b{font-size:20px}.cres .big{background:var(--acc);color:#fff}.cres .big small{color:#fff;opacity:.85}
 .chq{display:flex;gap:8px;flex-wrap:wrap}.chq button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 12px;font-weight:600;color:var(--ink)}.chq button.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
 @media(max-width:600px){.cf{grid-template-columns:1fr 1fr}.eng{grid-template-columns:100px 1fr 40px}.cres{grid-template-columns:1fr 1fr}.cres .big{grid-column:span 2}}
+.tipp{margin-bottom:20px}
+.tipin{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;background:var(--bg);color:var(--ink);resize:vertical;margin-top:4px}
+.tiprow{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px}
+.tiprow small,small.lbl{color:var(--mut);font-size:13px}
+.iacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sclc{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
+.sclw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sclw>div{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 4px}
+.sclw svg{width:100%;height:auto;border-radius:6px;display:block;margin:4px 0}
+.sclw small{color:var(--mut);font-size:12px}.sclw b{display:block;font-size:14px}.sclw span{font-size:12px;color:var(--mut)}.sclw .dn2{color:var(--ok)}.sclw .up{color:var(--hot,#F97316)}
+.qmg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.qmd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.qmd h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.qmd h3 span{font-size:12px;color:var(--ok);font-weight:600}
+.qmd p{margin:0 0 6px;font-size:14px}
+.invc{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin:12px 0}
+.invc>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.invc small{display:block;color:var(--mut);font-size:12px}.invc b{font-size:18px;word-break:break-all}
+.lgm{text-align:center}.lgava{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:20px;margin-bottom:8px}
+.tgb{background:#229ED9;border-color:#229ED9}
+@media(max-width:600px){.sclw{grid-template-columns:repeat(3,minmax(0,1fr))}.invc{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -595,7 +614,7 @@ function coach(){if(isN()&&ctab=="programs")ctab="overview";if(isN()&&clTab=="wo
 function ov(){return `<div class="hd"><div><h1>${t("hello")}</h1><p>${t("today")}</p></div><button class="btn" data-act="invite">${tr("+ Запросити клієнта","+ Invite client")}</button></div>
 <div class="kpis"><div class="kpi"><b>7</b><span>${t("active")}</span></div><div class="kpi"><b>9 000 ₴</b><span>${t("income")}</span></div><div class="kpi"><b>4</b><span>${t("reports")}</span></div><div class="kpi"><b>2</b><span>${t("attention")}</span></div></div>
 <div class="panel notif"><div class="nh"><h2>🔔 ${tr("Сповіщення","Notifications")}</h2><button class="btn ghost" data-tab="chat">💬 ${tr("2 непрочитані повідомлення","2 unread messages")}</button></div>${NOTI().map(n=>`<button class="ni" data-cl="${n[0]}"><span>${n[1]}</span><div><b>${CL[n[0]].n}</b> ${n[2]}</div><small>${n[3]}</small></button>`).join("")}</div>
-${F.digest?digest():""}<div class="grid2"><div class="panel"><h2>${t("allClients")}</h2>${table()}</div><div class="panel"><h2>${t("needs")}</h2>
+${tipPanel()}${F.digest?digest():""}<div class="grid2"><div class="panel"><h2>${t("allClients")}</h2>${table()}</div><div class="panel"><h2>${t("needs")}</h2>
 <div class="alert"><span class="dot"></span><div><b>Юлія Мельник</b><br>${tr("Не заповнює щоденник 3 дні. Виконання впало до 64%.","No diary for 3 days. Adherence dropped to 64%.")}<br><button class="btn ghost" style="margin-top:8px" data-act="nudge">${tr("Надіслати нагадування","Send a reminder")}</button></div></div>
 <div class="alert"><span class="dot"></span><div><b>Катерина Бойко</b><br>${tr("Оплата 1 800 ₴ прострочена на 2 дні.","Payment of 1,800 ₴ is 2 days overdue.")}<br><button class="btn ghost" style="margin-top:8px" data-act="payLink">${tr("Надіслати посилання на оплату","Send payment link")}</button></div></div>
 <div class="alert"><span class="dot" style="background:var(--ok)"></span><div><b>Дарина Кравець</b><br>${isN()?tr("Наступного тижня завершує план харчування: час запропонувати продовження.","Finishes the meal plan next week: offer a follow-up."):tr("Наступного тижня завершує програму: час запропонувати нову.","Finishes the program next week: offer a new one.")}</div></div></div></div>`}
@@ -639,7 +658,7 @@ function clBody(c,v){return `<div class="grid2"><div><div class="panel" style="m
 function clOv(c,v){const c0=c;return `${anketa(c)}<div class="grid2" style="margin-bottom:0">${isN()?"":painPanel()}${cheerPanel()}</div>${teamPanel()}
 <div class="kpis"><div class="kpi"><b>${v[v.length-1].toString().replace(".",",")}</b><span>${tr("кг зараз","kg now")}</span></div><div class="kpi"><b>${(v[v.length-1]-v[0]).toFixed(1).replace(".",",")}</b><span>${tr("кг від старту","kg since start")}</span></div><div class="kpi"><b>1 600</b><span>${tr("ккал на день за планом","kcal/day plan")}</span></div>${isN()?`<div class="kpi"><b>6/7</b><span>${tr("днів з усіма БАДами","days with all supplements")}</span></div>`:`<div class="kpi"><b>3/3</b><span>${tr("тренування цього тижня","workouts this week")}</span></div>`}</div>
 <div class="grid2"><div><div class="panel" style="margin-bottom:20px"><h2>${t("weightChart")}</h2><div class="fig" data-chart='${JSON.stringify(v)}'><svg></svg></div></div>
-${F.health?actPanel():""}</div>
+${scalePanel()}${F.health?actPanel():""}</div>
 <div class="panel"><h2>${t("diary")}</h2>${F.chat?`<button class="btn ghost" data-chs="${sel}" style="margin-bottom:10px">💬 ${R("Написати в чат")}</button>`:""}<div class="diary" id="dia">${DIA.map(e=>`<div class="entry ${e.who=="m"?"me":""}"><small>${e.who=="m"?R("Ви"):c.n.split(" ")[0]} · ${e.d}</small>${esc(e.tx)}</div>`).join("")}</div>
 ${F.chat?`<form class="reply" id="rep"><input id="repIn" placeholder="${t("replyPh")}" aria-label="${t("replyPh")}"><button class="btn">${t("send")}</button></form>`:""}</div></div>`}
 const fig=s=>`<svg viewBox="0 0 60 120" preserveAspectRatio="xMidYMax meet"><g fill="var(--acc)" opacity=".35"><circle cx="30" cy="14" r="10"/><path d="M${30-14*s} 30 Q30 24 ${30+14*s} 30 L${30+12*s} 70 Q30 76 ${30-12*s} 70Z"/><path d="M${30-12*s} 68 L${30-9*s} 120 L28 120 L30 80 L32 120 L${30+9*s} 120 L${30+12*s} 68Z"/></g></svg>`;
@@ -680,7 +699,7 @@ function nu(){return `<div class="hd"><div><h1>${t("nutrition")}</h1><p>${tr("В
 <div class="acts"><button class="btn" data-act="convert">${t("convert")}</button><label class="btn ghost">${t("upload")}<input type="file" accept=".docx" id="docx"></label></div>
 <p class="demo">${tr("Демо: у прототипі калорії рахує невелика вбудована база з ~60 продуктів. У справжній версії це робитиме AI з повною базою продуктів.","Demo: here a small built-in list of ~60 foods does the maths. The real version uses AI and a full food database.")}</p></div>
 <div class="res" id="res">${busy?`<div class="busy"><i></i><span id="stp">Читаю документ…</span></div>`:planHtml()}</div></div>
-${mvPanel()}${weekMenu()}<div class="grid2" style="margin-top:20px">${calcPanel()}<div>${isT()?"":suppPanel()+protoPanel()}</div></div>${isN()?`<div style="margin-top:20px">${protoCard()}${schPanel()}</div>`:""}${checkPanel()}`}
+${quickMenu()}${mvPanel()}${weekMenu()}<div class="grid2" style="margin-top:20px">${calcPanel()}<div>${isT()?"":suppPanel()+protoPanel()}</div></div>${isN()?`<div style="margin-top:20px">${protoCard()}${schPanel()}</div>`:""}${checkPanel()}`}
 function planHtml(){if(!plan.meals.length)return `<div class="panel">${tr("Не знайшла прийомів їжі. Почніть рядки зі слів Сніданок, Перекус, Обід, Вечеря.","No meals found. Start lines with Breakfast/Lunch... in Ukrainian: Сніданок, Обід, Вечеря.")}</div>`;
 const all={items:plan.meals.flatMap(m=>m.items)};const K=sum(all,"k"),P=sum(all,"P"),F=sum(all,"F"),C=sum(all,"C");
 return `<div class="tot"><div><b>${fmt(K)}</b><span>${t("kcal")} ${plan.target?`· ${t("target")} ${fmt(plan.target)}`:""}</span></div><div style="flex:1 1 260px">${mbar(all)}</div></div>
@@ -699,7 +718,7 @@ function pa(){const paid=CL.filter(c=>c.pay=="ok").length;return `<div class="hd
 function rv(){const R=isN()?[["Олена Г.",5,"Вперше схудла без зривів і голоду. Зручно, що все в одному місці: і раціон, і аналізи."],["Оксана Т.",5,"Схема БАДів з галочками: нарешті не забуваю про залізо, і феритин виріс."],["Марія Л.",4,"Подобається щоденник. Хотілося б більше рецептів."]]:[["Олена Г.",5,"Вперше схудла без зривів. Зручно, що все в одному місці: і тренування, і раціон."],["Оксана Т.",5,"Відео з технікою від Ірини рятують, коли тренуюсь сама в залі."],["Марія Л.",4,"Подобається щоденник. Хотілося б більше рецептів."]];
 return `<div class="hd"><div><h1>${t("reviews")}</h1><p>${tr("Середня оцінка 4,7 · показуються на вашій сторінці","4.7 average · shown on your public page")}</p></div></div>
 <div class="grid2"><div>${R.map(r=>`<div class="panel" style="margin-bottom:12px"><b>${r[0]}</b> <span style="color:#f4b400">${"★".repeat(r[1])}</span><span style="color:var(--line)">${"★".repeat(5-r[1])}</span><p style="margin:6px 0 0">${r[2]}</p></div>`).join("")}<p class="demo">${tr("Приклади відгуків для прототипу.","Sample reviews for the prototype.")}</p></div>
-<div class="panel" style="background:var(--acc2);border:0"><h2>${tr("Ваша публічна сторінка","Your public page")}</h2><p style="margin:0 0 10px">rytm.app/iryna.koval</p><p style="margin:0;color:var(--mut);font-size:15px">${tr("Посилання для шапки Instagram: програми, ціни, відгуки й кнопка «Почати».","Put this link in your Instagram bio: programs, prices, reviews and a Join button.")}</p></div></div>`}
+<div class="panel" style="background:var(--acc2);border:0"><h2>${tr("Ваша публічна сторінка","Your public page")}</h2><p style="margin:0 0 10px">trenuno.com/iryna.koval</p><p style="margin:0;color:var(--mut);font-size:15px">${tr("Посилання для шапки Instagram: програми, ціни, відгуки й кнопка «Почати».","Put this link in your Instagram bio: programs, prices, reviews and a Join button.")}</p></div></div>`}
 
 /* ---------- photo food diary (coming soon) ---------- */
 const FOODSVG={bowl:'<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#efe3d3"/><ellipse cx="60" cy="50" rx="44" ry="30" fill="#fff"/><ellipse cx="60" cy="47" rx="36" ry="22" fill="#e8cfa4"/><g fill="#f7e27a" stroke="#d9b94a"><circle cx="48" cy="42" r="7"/><circle cx="62" cy="38" r="7"/><circle cx="74" cy="46" r="7"/></g><g fill="#8a5a33"><ellipse cx="55" cy="54" rx="5" ry="3.5"/><ellipse cx="68" cy="56" rx="5" ry="3.5"/></g></svg>',
@@ -985,7 +1004,7 @@ function platesCard(){const n=plan.meals.length,d=eaten.size;return `<div class=
 function wellCard(){return `<div class="card"><h3>${tr("Енергія, тяга й набряки","Energy, cravings & swelling")}</h3>${[["en",tr("Енергія вдень (сонливість після обіду?)","Daytime energy (sleepy after lunch?)")],["sw",tr("Тяга до солодкого або кави","Craving sweets or coffee")],["ed",tr("Набряки вранці","Morning swelling")]].map(([k,l])=>`<b style="display:block;font-size:14px;margin-top:6px">${l}</b><div class="scale">${[1,2,3,4,5].map(n=>`<button class="${WELL[k]==n?"on":""}" data-wl="${k},${n}">${n}</button>`).join("")}</div>`).join("")}</div>
 <div class="card"><h3>🧪 ${tr("Мої аналізи","My tests")}</h3><p class="sub" style="margin:0 0 8px">${tr("Завантажте PDF з лабораторії, і він одразу з'явиться в медкарті у фахівця.","Upload the lab PDF and it appears in your specialist's medical file at once.")}</p>${MEDF.slice(0,2).map(f=>`<div class="trf"><span>📄 ${esc(R(f[0]))}</span><small style="color:var(--mut)">${f[1]}</small></div>`).join("")}<label class="btn ghost wide" style="display:flex;justify-content:center;align-items:center;margin-top:8px">📎 ${tr("Завантажити аналіз","Upload a test")}<input type="file" accept=".pdf,image/*" id="medIn2" hidden></label></div>`}
 let WELL={en:3,sw:4,ed:2};
-const RPF=()=>[["",tr("Усі звіти","All reports")],["food",tr("Фото тарілок","Plate photos")],["sym",tr("Симптоми / ШКТ","Symptoms / gut")],["water",tr("Не випили норму води","Missed water goal")],["supp",tr("Пропустили БАДи","Missed supplements")]];
+const RPF=()=>[["",tr("Усі звіти","All reports")],["food",tr("Фото тарілок","Plate photos")],["sym",tr("Симптоми / ШКТ","Symptoms / gut")],["water",tr("Не випили норму води","Missed water goal")],["supp",tr("Пропустили БАДи","Missed supplements")],["scale",tr("Фото ваг","Scale photos")]];
 const rpOk=f=>(!isN()||!["work","tech","pain"].includes(f[1]))&&(!isT()||!["sym","supp"].includes(f[1]))&&(!rpF||f[1]==rpF);
 const NTAGS=()=>[tr("🥗 Ідеальний баланс","🥗 Perfect balance"),tr("🥦 Мало клітковини","🥦 Low fibre"),tr("🥩 Додати білка","🥩 Add protein"),tr("💧 Не забудь воду","💧 Don't forget water")];
 
@@ -1045,7 +1064,7 @@ function kProg(){const M=lang=="en"?["😫 Hard","🙂 OK","💪 Great"]:["😫 
 return `<h1>${t("tProg")}</h1><p class="sub">${tr("Щотижневий чекін · неділя","Weekly check-in · Sunday")}</p><button class="btn wide" style="margin-bottom:12px;background:var(--hot);border-color:var(--hot)" data-act="story">📤 ${tr("Поділитися результатом","Share my progress")}</button>
 ${F.health?healthCard():""}
 <div class="card"><h3>${t("weight")}, кг</h3><div class="fig" style="height:170px" data-chart='${JSON.stringify(olena)}'><svg></svg></div>
-<form class="fld" id="wForm"><input id="wIn" type="number" step="0.1" min="30" max="250" inputmode="decimal" placeholder="${tr("Вага сьогодні","Today's weight")}" aria-label="${t("weight")}"><button class="btn">${t("save")}</button></form></div>
+${scaleCard()}<form class="fld" id="wForm"><input id="wIn" type="number" step="0.1" min="30" max="250" inputmode="decimal" placeholder="${tr("Вага сьогодні","Today's weight")}" aria-label="${t("weight")}"><button class="btn">${t("save")}</button></form></div>
 ${isN()?"":`<div class="card"><h3>${tr("Силовий прогрес","Strength progress")}</h3><p class="sub" style="margin:0 0 8px">${tr("Робоча вага за 5 тижнів, кг","Working weight over 5 weeks, kg")}</p>${LOGT.map(([n,v])=>`<div class="sp"><span>${R(n)}</span><div class="spb">${v.map(x=>`<i style="height:${x/Math.max(...v)*100}%"></i>`).join("")}</div><b>${v[0]}→${v[v.length-1]}</b></div>`).join("")}</div>`}
 <div class="card"><h3 style="display:flex;justify-content:space-between;align-items:center">${t("photos")}<button class="btn ghost" style="min-height:34px;padding:4px 10px;font-size:13px" data-act="hidep">${hideP?"👁 "+tr("Показати","Show"):"🙈 "+tr("Приховати","Hide")}</button></h3><p class="sub" style="margin:0 0 8px">${tr("Спереду, збоку, ззаду. Ці фото бачить лише Ірина, окремо від фото їжі.","Front, side, back. Only Iryna sees these, separate from food photos.")}</p><div class="photos ${hideP?"blur":""}">${photos.map(u=>`<div class="ph"><img src="${u}" alt=""></div>`).join("")}${photos.length<3?[1,3].slice(0,3-photos.length).map((w,i)=>`<div class="ph">${fig(1.15-i*.08)}<span>${tr("Тиждень","Week")} ${w}</span></div>`).join(""):""}</div>
 <label class="btn ghost wide" style="display:flex;justify-content:center;align-items:center;margin-top:10px">${t("addPhoto")}<input type="file" accept="image/*" id="phIn" hidden></label></div>
@@ -1060,6 +1079,115 @@ function kMore(){return `<h1>${t("tMore")}</h1><p class="sub">${tr("Супров
 ${F.reviews?`<div class="card" style="margin-top:16px"><h3>${t("leave")}</h3><div class="stars">${[1,2,3,4,5].map(n=>`<button class="${n<=stars?"on":""}" data-star="${n}" aria-label="${n}">★</button>`).join("")}</div>
 <div class="fld"><textarea rows="3" id="rvIn" placeholder="${tr("Що вам подобається в роботі з Іриною?","What do you like about working with Iryna?")}" aria-label="review"></textarea></div><button class="btn wide" data-act="review">${t("send")}</button></div>`:""}`}
 
+/* ---------- from the Inna interview: daily tip, scale photo, quick menu, passwordless login ---------- */
+const TIPS=()=>[
+["💧",tr("Вода","Water"),tr("Доброго дня! Нагадую про воду: склянку зараз і ще одну перед обідом. До вечора спокійно доберете свою норму 🙂","Good afternoon! A water reminder: a glass now and another before lunch. You'll reach your goal by evening 🙂")],
+["🌙",tr("Час вечері","Dinner time"),tr("Сьогодні вечеря не пізніше ніж за 3 години до сну. Спатимете краще, а вранці буде легкість.","Tonight, have dinner at least 3 hours before bed. You'll sleep better and wake up lighter.")],
+["🍏",tr("Перекус","Snack"),tr("Не пропускайте перекус між обідом і вечерею. Так цукор рівніший і ввечері не тягне на солодке.","Don't skip the snack between lunch and dinner. Blood sugar stays steady and you won't crave sweets at night.")],
+["🥩",tr("Білок","Protein"),tr("У кожному прийомі їжі має бути білок: м'ясо, риба, яйця або сир. Сьогодні стежимо саме за цим.","Every meal needs protein: meat, fish, eggs or cottage cheese. That's today's focus.")],
+["🥗",tr("Овочі","Vegetables"),tr("На обід половина тарілки овочі: свіжі чи тушковані, як вам смачніше.","At lunch, half the plate is vegetables, fresh or stewed, whatever you like.")],
+["😴",tr("Сон","Sleep"),tr("Спробуйте сьогодні лягти на 30 хвилин раніше. Сон теж впливає на вагу.","Try going to bed 30 minutes earlier tonight. Sleep affects weight too.")]];
+let tipI=0,tipTx=null,tipAt=12,tipTo="all",tipSent=null;
+const tipTxt=()=>tipTx??TIPS()[tipI][2];
+const TIPTO=()=>[["all",tr("Усім клієнтам","All clients")+" ("+CL.length+")"],["att",tr("Кому потрібна увага","Needs attention")+" (2)"],["one",CL[0].n]];
+function tipPanel(){return `<div class="panel tipp"><div class="nh"><h2>💡 ${tr("Порада дня","Tip of the day")}</h2><span class="chip c-acc">🕛 ${tr("щодня о","daily at")} ${tipAt}:00</span></div>
+<p class="sub" style="margin:0 0 10px">${tr("Готова коротка порада на сьогодні. Відредагуйте під себе й надішліть від свого імені: клієнт бачить звичайне повідомлення від вас, а не від бота.","A short ready-made tip for today. Edit it in your own words and send it under your name: clients see a normal message from you, not from a bot.")}</p>
+<div class="wk">${TIPS().map((x,i)=>`<button class="${i==tipI?"on":""}" data-tip="${i}">${x[0]} ${x[1]}</button>`).join("")}</div>
+<textarea id="tipIn" class="tipin" rows="3" aria-label="${tr("Текст поради","Tip text")}">${esc(tipTxt())}</textarea>
+<div class="tiprow"><div><small>${tr("Кому","To")}</small><div class="wk" style="margin:4px 0 0">${TIPTO().map(([k,l])=>`<button class="${tipTo==k?"on":""}" data-tipto="${k}">${l}</button>`).join("")}</div></div>
+<div><small>${tr("Коли нагадати мені","When to remind me")}</small><div class="wk" style="margin:4px 0 0">${[9,12,18].map(h=>`<button class="${tipAt==h?"on":""}" data-tipat="${h}">${h}:00</button>`).join("")}</div></div></div>
+<div class="iacts" style="margin-top:12px"><button class="btn" data-act="tipsend">✉️ ${tr("Надіслати від мого імені","Send under my name")}</button><button class="btn ghost" data-act="tipnext">🔄 ${tr("Інша порада","Another tip")}</button>${tipSent?`<span class="chip c-ok">✓ ${tipSent}</span>`:""}</div>
+<p class="demo">${tr("Нічого не йде клієнтам автоматично. Порада чекає на вас у вибраний час, а надсилаєте її ви.","Nothing goes to clients automatically. The tip waits for you at the chosen time, and you send it.")}</p></div>`}
+
+const SCALESVG=v=>`<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#e6eef0"/><rect x="22" y="8" width="76" height="76" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><rect x="36" y="18" width="48" height="20" rx="4" fill="#1e293b"/><text x="60" y="33" text-anchor="middle" style="font:700 14px ui-monospace,monospace;fill:#5eead4;stroke:none">${v}</text><ellipse cx="45" cy="62" rx="9" ry="13" fill="#e2e8f0"/><ellipse cx="75" cy="62" rx="9" ry="13" fill="#e2e8f0"/></svg>`;
+FOODSVG.scale=SCALESVG("74.2");
+FT.scale=["Фото ваг","Scale photo"];
+FEED.splice(FEED.length-1,0,[0,"scale","07:40","Фото ваг: 74,2 кг · цифру прочитано автоматично, −0,3 кг за тиждень","scale"]);
+const SCW=[74.6,74.5,74.4,74.6,74.3,74.2];
+let scl=null;
+function scaleCard(){let b;if(scl=="busy")b=`<div class="busy" style="padding:12px"><i></i>${tr("Читаю цифру з фото…","Reading the number from the photo…")}</div>`;
+else if(scl)b=`<div class="snapRes">${scl.u?`<img src="${scl.u}" alt="">`:SCALESVG("73.8")}<div><small>${tr("Прочитано з фото","Read from the photo")}</small><b>73,8 ${tr("кг","kg")}</b><small style="color:var(--ok)">−0,4 ${tr("кг за тиждень","kg this week")}</small></div></div><div class="fld"><input id="sclV" type="number" step="0.1" min="30" max="250" inputmode="decimal" value="${scl.v}" aria-label="${t("weight")}"><button class="btn" data-act="sclsave">✓ ${t("save")}</button></div><p class="demo">${scl.u?tr("Демо: показано приклад. У повній версії цифру прочитає AI саме з вашого фото. Якщо помилився, виправте.","Demo: sample result. The full version reads the number from your own photo. Fix it if it's wrong."):tr("Якщо цифра неправильна, виправте її перед збереженням.","If the number is wrong, fix it before saving.")}</p>`;
+else b=`<div class="iacts"><label class="btn" style="display:inline-flex;align-items:center">📷 ${tr("Сфотографувати ваги","Snap the scale")}<input type="file" accept="image/*" capture="environment" id="scaleIn" hidden></label><button class="btn ghost" data-act="sclDemo">${tr("Приклад","Example")}</button></div>`;
+return `<div class="sclc"><b>⚖️ ${tr("Вага з фото ваг","Weight from a scale photo")}</b><p class="sub" style="margin:2px 0 8px">${tr("Станьте на ваги й сфотографуйте цифру. Trenuno сам її прочитає й додасть у графік. Фото бачить лише ваш фахівець.","Step on the scale and snap the number. Trenuno reads it and adds it to the chart. Only your specialist sees the photo.")}</p>${b}</div>`}
+const runScale=u=>{scl="busy";render();setTimeout(()=>{scl={u,v:"73.8"};render()},1400)};
+function scalePanel(){const D=lang=="en"?["Thu","Fri","Sat","Sun","Mon","Tue"]:lang=="ru"?["Чт","Пт","Сб","Вс","Пн","Вт"]:["Чт","Пт","Сб","Нд","Пн","Вт"];const w=wts(sel),base=w[w.length-1],v=SCW.map(x=>+(x-74.2+base).toFixed(1));
+return `<div class="panel" style="margin-bottom:20px"><h2>⚖️ ${tr("Вага з фото ваг","Weight from scale photos")}</h2><p class="sub" style="margin:0 0 10px">${tr("Клієнт щоранку фотографує ваги, Trenuno читає цифру й додає в графік. Бачите тільки ви. Клієнту нічого не пишеться автоматично: коментуєте ви, коли вважаєте за потрібне.","The client snaps the scale every morning and Trenuno reads the number into the chart. Only you see it. Nothing is sent to the client automatically: you comment when you see fit.")}</p>
+<div class="sclw">${v.map((x,i)=>{const dd=i?+(x-v[i-1]).toFixed(1):0;return `<div><small>${D[i]}</small>${SCALESVG(x.toFixed(1))}<b>${x.toFixed(1).replace(".",",")}</b><span class="${dd>0?"up":dd<0?"dn2":""}">${i?(dd>0?"+":dd<0?"−":"±")+Math.abs(dd).toFixed(1).replace(".",","):"—"}</span></div>`}).join("")}</div></div>`}
+
+const QMP=[["Куряче філе","prot",23,150],["Індичка","prot",21,150],["Хек","prot",17,180],["Яйця","egg",13,110],["Сир 5%","milk",17,150],["Кефір 1%","milk",3,250],["Гречка","carb",13,60],["Рис бурий","carb",7,60],["Вівсянка","carb",12,50],["Огірки й помідори","veg",1,200],["Броколі","veg",3,200],["Капуста","veg",2,200],["Яблуко","fruit",0.4,150],["Ягоди","fruit",1,100],["Горіхи","nut",15,20]];
+const QEN=["Chicken breast","Turkey","Hake","Eggs","Cottage cheese 5%","Kefir 1%","Buckwheat","Brown rice","Oatmeal","Cucumbers & tomatoes","Broccoli","Cabbage","Apple","Berries","Nuts"];
+let qmD=3,qmT=0,qmOff=0,qmOn=new Set([0,1,3,4,5,6,8,9,10,12,13,14]),qmRes=null;
+const QMT=()=>[[tr("Білок у кожному прийомі","Protein at every meal"),[[["Сніданок","Breakfast"],["egg","carb","fruit"]],[["Обід","Lunch"],["prot","carb","veg"]],[["Перекус","Snack"],["milk","fruit"]],[["Вечеря","Dinner"],["prot","veg"]]]],
+[tr("3 прийоми без перекусів","3 meals, no snacks"),[[["Сніданок","Breakfast"],["milk","carb","nut"]],[["Обід","Lunch"],["prot","carb","veg"]],[["Вечеря","Dinner"],["prot","veg"]]]],
+[tr("Легка вечеря","Light dinner"),[[["Сніданок","Breakfast"],["egg","carb"]],[["Обід","Lunch"],["prot","carb","veg"]],[["Перекус","Snack"],["fruit","nut"]],[["Вечеря","Dinner"],["milk","veg"]]]]];
+function qmGen(){const T=QMT()[qmT][1],on=[...qmOn].sort((a,b)=>a-b),cnt={};return Array.from({length:qmD},(_,d)=>{let P=0;const meals=T.map(([mn,sl],mi)=>[mn,sl.map((c,si)=>{let cd=on.filter(i=>QMP[i][1]==c);if(!cd.length&&(c=="egg"||c=="milk"))cd=on.filter(i=>QMP[i][1]=="prot");if(!cd.length)return null;const n=cnt[c]=(cnt[c]??qmOff)+1;const q=QMP[cd[(n-1+d)%cd.length]];P+=q[2]*q[3]/100;return q}).filter(Boolean)]).filter(m=>m[1].length);return {meals,P}})}
+const qmName=q=>lang=="en"?QEN[QMP.indexOf(q)]:R(q[0]);
+const qmQty=q=>q[0]=="Яйця"?tr("2 шт","2 pcs"):q[0]=="Яблуко"?tr("1 шт","1 pc"):q[3]+" "+(q[0]=="Кефір 1%"?tr("мл","ml"):tr("г","g"));
+function quickMenu(){return `<div class="panel" style="margin-bottom:20px"><h2>⚡ ${tr("Швидке меню на 2–3 дні","Quick 2–3 day menu")}</h2><p class="sub" style="margin:0 0 10px">${tr("Відмітьте продукти, які клієнт купив на тиждень, виберіть шаблон, і чернетка меню складеться за секунду. Далі ви лише правите. Пишеться просто: «куряче філе 150 г, броколі 200 г», без формул.","Tick the products the client bought for the week, pick a template, and a draft menu appears in a second. Then you just edit. Plain wording like “chicken breast 150 g, broccoli 200 g”, no formulas.")}</p>
+<small class="lbl">${tr("Продукти клієнта на тиждень","Client's products for the week")}</small><div class="wk">${QMP.map((q,i)=>`<button class="${qmOn.has(i)?"on":""}" data-qmp="${i}">${qmName(q)}</button>`).join("")}</div>
+<div class="tiprow"><div><small>${tr("Шаблон","Template")}</small><div class="wk" style="margin:4px 0 0">${QMT().map((x,i)=>`<button class="${qmT==i?"on":""}" data-qmt="${i}">${x[0]}</button>`).join("")}</div></div><div><small>${tr("На скільки днів","How many days")}</small><div class="wk" style="margin:4px 0 0">${[2,3].map(n=>`<button class="${qmD==n?"on":""}" data-qmd="${n}">${n} ${tr("дні","days")}</button>`).join("")}</div></div></div>
+<div class="iacts" style="margin-top:10px"><button class="btn" data-act="qmgo">⚡ ${tr("Скласти меню","Draft the menu")}</button>${qmRes?`<button class="btn ghost" data-act="qmalt">🔄 ${tr("Інший варіант","Another version")}</button>`:""}</div>
+${qmRes?`<div class="qmg">${qmRes.map((d,di)=>`<div class="qmd"><h3>${tr("День","Day")} ${di+1}<span>${tr("білок","protein")} ~${Math.round(d.P)} ${tr("г","g")}</span></h3>${d.meals.map(([mn,it])=>`<p><b>${tr(mn[0],mn[1])}:</b> ${it.map(q=>qmName(q).toLowerCase()+" "+qmQty(q)).join(", ")}</p>`).join("")}</div>`).join("")}</div>
+<div class="iacts" style="margin-top:12px"><button class="btn" data-act="qmsend">✉️ ${tr("Надіслати Олені","Send to Olena")}</button><button class="btn ghost" data-act="qmedit">✏️ ${tr("Правити день 1 у редакторі","Edit day 1 in the editor")}</button></div>
+<p class="demo">${tr("Клієнт побачить меню картками з фото страв, як налаштовано нижче. Білок рахується під норму клієнта, калорії можна не показувати.","The client sees the menu as dish cards, as set up below. Protein is counted against the client's target; calories can stay hidden.")}</p>`:""}</div>`}
+
+function inviteSheet(){sheet(`<h3>${tr("Запросити клієнта","Invite a client")}</h3><p class="sub" style="margin:0">${tr("Клієнту не треба реєструватися, вигадувати пароль чи щось встановлювати. Надішліть код або посилання у Viber, Telegram чи Direct.","No sign-up, no password, nothing to install. Send the code or the link in Viber, Telegram or Direct.")}</p><div class="invc"><div><small>${tr("Код","Code")}</small><b>482 917</b></div><div><small>${tr("Посилання","Link")}</small><b>trenuno.com/j/iryna</b></div></div><button class="btn ghost wide" data-act="invcopy">📋 ${tr("Скопіювати текст запрошення","Copy the invite text")}</button><button class="btn ghost wide" style="margin-top:8px" data-act="invprev">👀 ${tr("Як це побачить клієнт","What the client sees")}</button>`)}
+function loginSheet(){sheet(`<div class="lgm"><span class="lgava">ІК</span><h3>${tr("Ірина Коваль запрошує вас у Trenuno","Iryna Koval invites you to Trenuno")}</h3><p class="sub">${tr("Тут ваше меню, порада дня і чат з Іриною.","Your menu, daily tip and chat with Iryna are here.")}</p><button class="btn wide tgb" data-act="lgtg">✈️ ${tr("Увійти через Telegram","Continue with Telegram")}</button><button class="btn ghost wide" style="margin-top:8px" data-act="lgsms">📱 ${tr("Номер телефону + код з SMS","Phone number + SMS code")}</button><p class="demo">${tr("Без пароля й реєстрації. Відкривається в браузері телефона, нічого не треба встановлювати.","No password, no sign-up. Opens in the phone browser, nothing to install.")}</p></div>`)}
+function innaClick(d){
+ if(d.tip!==undefined){tipI=+d.tip;tipTx=null;tipSent=null;render();return 1}
+ if(d.tipto){tipTo=d.tipto;tipSent=null;render();return 1}
+ if(d.tipat){tipAt=+d.tipat;render();toast(tr("Порада чекатиме на вас щодня о","The tip will wait for you daily at")+" "+tipAt+":00");return 1}
+ if(d.act=="tipnext"){tipI=(tipI+1)%TIPS().length;tipTx=null;tipSent=null;render();return 1}
+ if(d.act=="tipsend"){const tx=($("#tipIn")?.value||tipTxt()).trim();if(!tx)return 1;const ids=tipTo=="all"?CL.map((_,i)=>i):tipTo=="att"?[4,2]:[0];ids.forEach(i=>(CH[i]=CH[i]||[]).push({who:"m",tx,d:"щойно"}));tipSent=ids.length==1?tr("Надіслано Олені","Sent to Olena"):tr("Надіслано","Sent to")+" "+ids.length+" "+tr("клієнтам","clients");render();toast(tr("Кожен клієнт отримав це як ваше особисте повідомлення в чаті","Each client got it as your personal chat message"));return 1}
+ if(d.act=="sclDemo"){runScale(null);return 1}
+ if(d.act=="sclsave"){const v=parseFloat(($("#sclV")?.value||"").replace(",","."));if(!(v>30&&v<250))return 1;olena=[...olena,+v.toFixed(1)];const k=FEED.findIndex(f=>f[1]=="scale");if(k>=0){FEED[k]=[0,"scale","щойно",`Фото ваг: ${v.toFixed(1).replace(".",",")} кг · цифру прочитано автоматично`,"scale"];seen.delete(k)}FOODSVG.scale=SCALESVG(v.toFixed(1));scl=null;render();toast(tr("Вагу збережено. Фахівець побачить її у звітах.","Weight saved. Your specialist will see it in reports."));return 1}
+ if(d.qmp!==undefined){const i=+d.qmp;qmOn.has(i)?qmOn.delete(i):qmOn.add(i);if(qmRes)qmRes=qmGen();render();return 1}
+ if(d.qmt!==undefined){qmT=+d.qmt;if(qmRes)qmRes=qmGen();render();return 1}
+ if(d.qmd!==undefined){qmD=+d.qmd;if(qmRes)qmRes=qmGen();render();return 1}
+ if(d.act=="qmgo"){qmRes=qmGen();render();return 1}
+ if(d.act=="qmalt"){qmOff++;qmRes=qmGen();render();return 1}
+ if(d.act=="qmsend"){toast(tr("Меню на","Menu for")+" "+qmD+" "+tr("дні надіслано Олені. Вона бачить його картками в «Харчуванні».","days sent to Olena. She sees it as cards in Food."));return 1}
+ if(d.act=="qmedit"&&qmRes){DIET=tr("Раціон для Олени, день 1","Plan for Olena, day 1")+"\n\n"+qmRes[0].meals.map(([mn,it])=>tr(mn[0],mn[1])+": "+it.map(q=>qmName(q).toLowerCase()+" "+qmQty(q)).join(", ")).join("\n");plan=parseDiet(DIET);render();document.getElementById("dietIn")?.scrollIntoView({behavior:"smooth",block:"center"});toast(tr("День 1 відкрито в редакторі. Правте як звикли.","Day 1 is open in the editor. Edit as usual."));return 1}
+ if(d.act=="invcopy"){const txt=tr("Вітаю! Ось ваш вхід у Trenuno: trenuno.com/j/iryna (код 482 917). Реєстрація й пароль не потрібні.","Hi! Here's your way into Trenuno: trenuno.com/j/iryna (code 482 917). No sign-up or password needed.");navigator.clipboard?.writeText(txt).catch(()=>{});toast(tr("Текст скопійовано. Вставте його у Viber чи Telegram.","Copied. Paste it into Viber or Telegram."));return 1}
+ if(d.act=="invprev"){document.querySelector(".sheet")?.remove();loginSheet();return 1}
+ if(d.act=="lgtg"||d.act=="lgsms"){document.querySelector(".sheet")?.remove();role="client";location.hash=role;render();toast(tr("Готово, ви в застосунку. Пароль не знадобився.","Done, you're in. No password needed."));return 1}
+ return 0}
+Object.assign(RU,{"Вода":"Вода","Час вечері":"Время ужина","Перекус":"Перекус","Білок":"Белок","Овочі":"Овощи","Сон":"Сон",
+"Доброго дня! Нагадую про воду: склянку зараз і ще одну перед обідом. До вечора спокійно доберете свою норму 🙂":"Добрый день! Напоминаю про воду: стакан сейчас и ещё один перед обедом. К вечеру спокойно доберёте свою норму 🙂",
+"Сьогодні вечеря не пізніше ніж за 3 години до сну. Спатимете краще, а вранці буде легкість.":"Сегодня ужин не позже чем за 3 часа до сна. Будете лучше спать, а утром будет лёгкость.",
+"Не пропускайте перекус між обідом і вечерею. Так цукор рівніший і ввечері не тягне на солодке.":"Не пропускайте перекус между обедом и ужином. Так сахар ровнее и вечером не тянет на сладкое.",
+"У кожному прийомі їжі має бути білок: м'ясо, риба, яйця або сир. Сьогодні стежимо саме за цим.":"В каждом приёме пищи должен быть белок: мясо, рыба, яйца или творог. Сегодня следим именно за этим.",
+"На обід половина тарілки овочі: свіжі чи тушковані, як вам смачніше.":"На обед половина тарелки овощи: свежие или тушёные, как вам вкуснее.",
+"Спробуйте сьогодні лягти на 30 хвилин раніше. Сон теж впливає на вагу.":"Попробуйте сегодня лечь на 30 минут раньше. Сон тоже влияет на вес.",
+"Усім клієнтам":"Всем клиентам","Кому потрібна увага":"Кому нужно внимание","Порада дня":"Совет дня","щодня о":"ежедневно в",
+"Готова коротка порада на сьогодні. Відредагуйте під себе й надішліть від свого імені: клієнт бачить звичайне повідомлення від вас, а не від бота.":"Готовый короткий совет на сегодня. Отредактируйте под себя и отправьте от своего имени: клиент видит обычное сообщение от вас, а не от бота.",
+"Текст поради":"Текст совета","Кому":"Кому","Коли нагадати мені":"Когда напомнить мне","Надіслати від мого імені":"Отправить от моего имени","Інша порада":"Другой совет",
+"Нічого не йде клієнтам автоматично. Порада чекає на вас у вибраний час, а надсилаєте її ви.":"Ничего не уходит клиентам автоматически. Совет ждёт вас в выбранное время, а отправляете его вы.",
+"Порада чекатиме на вас щодня о":"Совет будет ждать вас ежедневно в","Надіслано Олені":"Отправлено Елене","Надіслано":"Отправлено","клієнтам":"клиентам",
+"Кожен клієнт отримав це як ваше особисте повідомлення в чаті":"Каждый клиент получил это как ваше личное сообщение в чате",
+"Фото ваг":"Фото весов","Читаю цифру з фото…":"Читаю цифру с фото…","Прочитано з фото":"Прочитано с фото","кг за тиждень":"кг за неделю",
+"Демо: показано приклад. У повній версії цифру прочитає AI саме з вашого фото. Якщо помилився, виправте.":"Демо: показан пример. В полной версии цифру прочитает AI именно с вашего фото. Если ошибся, исправьте.",
+"Якщо цифра неправильна, виправте її перед збереженням.":"Если цифра неправильная, исправьте её перед сохранением.","Сфотографувати ваги":"Сфотографировать весы","Приклад":"Пример",
+"Вага з фото ваг":"Вес с фото весов","Станьте на ваги й сфотографуйте цифру. Trenuno сам її прочитає й додасть у графік. Фото бачить лише ваш фахівець.":"Встаньте на весы и сфотографируйте цифру. Trenuno сам её прочитает и добавит в график. Фото видит только ваш специалист.",
+"Клієнт щоранку фотографує ваги, Trenuno читає цифру й додає в графік. Бачите тільки ви. Клієнту нічого не пишеться автоматично: коментуєте ви, коли вважаєте за потрібне.":"Клиент каждое утро фотографирует весы, Trenuno читает цифру и добавляет в график. Видите только вы. Клиенту ничего не пишется автоматически: комментируете вы, когда считаете нужным.",
+"Вагу збережено. Фахівець побачить її у звітах.":"Вес сохранён. Специалист увидит его в отчётах.",
+"Куряче філе":"Куриное филе","Індичка":"Индейка","Хек":"Хек","Яйця":"Яйца","Сир 5%":"Творог 5%","Кефір 1%":"Кефир 1%","Гречка":"Гречка","Рис бурий":"Рис бурый","Вівсянка":"Овсянка","Огірки й помідори":"Огурцы и помидоры","Броколі":"Брокколи","Капуста":"Капуста","Яблуко":"Яблоко","Ягоди":"Ягоды","Горіхи":"Орехи",
+"Білок у кожному прийомі":"Белок в каждом приёме","3 прийоми без перекусів":"3 приёма без перекусов","Легка вечеря":"Лёгкий ужин","Сніданок":"Завтрак","Обід":"Обед","Вечеря":"Ужин",
+"2 шт":"2 шт","1 шт":"1 шт","мл":"мл","г":"г","Швидке меню на 2–3 дні":"Быстрое меню на 2–3 дня",
+"Відмітьте продукти, які клієнт купив на тиждень, виберіть шаблон, і чернетка меню складеться за секунду. Далі ви лише правите. Пишеться просто: «куряче філе 150 г, броколі 200 г», без формул.":"Отметьте продукты, которые клиент купил на неделю, выберите шаблон, и черновик меню составится за секунду. Дальше вы только правите. Пишется просто: «куриное филе 150 г, брокколи 200 г», без формул.",
+"Продукти клієнта на тиждень":"Продукты клиента на неделю","Шаблон":"Шаблон","На скільки днів":"На сколько дней","дні":"дня","Скласти меню":"Составить меню","Інший варіант":"Другой вариант","День":"День","білок":"белок",
+"Надіслати Олені":"Отправить Елене","Правити день 1 у редакторі":"Править день 1 в редакторе",
+"Клієнт побачить меню картками з фото страв, як налаштовано нижче. Білок рахується під норму клієнта, калорії можна не показувати.":"Клиент увидит меню карточками с фото блюд, как настроено ниже. Белок считается под норму клиента, калории можно не показывать.",
+"Меню на":"Меню на","дні надіслано Олені. Вона бачить його картками в «Харчуванні».":"дня отправлено Елене. Она видит его карточками в «Питании».",
+"Раціон для Олени, день 1":"Рацион для Елены, день 1","День 1 відкрито в редакторі. Правте як звикли.":"День 1 открыт в редакторе. Правьте как привыкли.",
+"Запросити клієнта":"Пригласить клиента","Клієнту не треба реєструватися, вигадувати пароль чи щось встановлювати. Надішліть код або посилання у Viber, Telegram чи Direct.":"Клиенту не нужно регистрироваться, придумывать пароль или что-то устанавливать. Отправьте код или ссылку в Viber, Telegram или Direct.",
+"Код":"Код","Посилання":"Ссылка","Скопіювати текст запрошення":"Скопировать текст приглашения","Як це побачить клієнт":"Как это увидит клиент",
+"Вітаю! Ось ваш вхід у Trenuno: trenuno.com/j/iryna (код 482 917). Реєстрація й пароль не потрібні.":"Здравствуйте! Вот ваш вход в Trenuno: trenuno.com/j/iryna (код 482 917). Регистрация и пароль не нужны.",
+"Текст скопійовано. Вставте його у Viber чи Telegram.":"Текст скопирован. Вставьте его в Viber или Telegram.",
+"Ірина Коваль запрошує вас у Trenuno":"Ирина Коваль приглашает вас в Trenuno","Тут ваше меню, порада дня і чат з Іриною.":"Здесь ваше меню, совет дня и чат с Ириной.",
+"Увійти через Telegram":"Войти через Telegram","Номер телефону + код з SMS":"Номер телефона + код из SMS","Без пароля й реєстрації. Відкривається в браузері телефона, нічого не треба встановлювати.":"Без пароля и регистрации. Открывается в браузере телефона, ничего не нужно устанавливать.",
+"Готово, ви в застосунку. Пароль не знадобився.":"Готово, вы в приложении. Пароль не понадобился."});
+
 /* ---------- wiring ---------- */
 let nPrev=null;function nSync(){const n=isN();if(n===nPrev)return;nPrev=n;const S=(o,k,a,b)=>{if(o&&(o[k]===a||o[k]===b))o[k]=n?b:a};
 S(CL[1],"p","Сильна спина","Інсулінорезистентність");S(CL[5],"p","Рельєф","Без глютену й лактози");S(CL[1],"note","Вчора: тренування ✓","Вчора: щоденник ✓");S(CL[5],"note","Сьогодні: звіт","Нові аналізи");
@@ -1069,7 +1197,7 @@ S(DIA[0],"tx","Вага 74,2. Вчора тренування ног зроби�
 function render(){nSync();document.documentElement.lang=lang;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));{const rc=document.querySelector('#roleSw [data-role=coach]');if(rc&&MODE=="nutri")rc.textContent=tr("Нутриціолог","Nutritionist")}document.querySelectorAll("#roleSw button").forEach(b=>b.classList.toggle("on",b.dataset.role==role));document.querySelectorAll("#langSw button").forEach(b=>b.classList.toggle("on",b.dataset.lang==lang));role=="coach"?coach():client();document.querySelectorAll(".chbody").forEach(b=>b.scrollTop=b.scrollHeight)}
 async function convert(){const ta=$("#dietIn");DIET=ta?ta.value:DIET;busy=true;render();const steps=lang=="en"?["Reading the document…","Finding foods and amounts…","Counting calories…"]:["Читаю документ…","Знаходжу продукти й грамовки…","Рахую калорії та БЖВ…"].map(R);for(const s of steps){const e=$("#stp");if(e)e.textContent=s;await new Promise(r=>setTimeout(r,550))}plan=parseDiet(DIET);busy=false;render()}
 function loadDocx(file){const go=()=>file.arrayBuffer().then(b=>window.mammoth.extractRawText({arrayBuffer:b})).then(r=>{DIET=r.value.trim();render();convert()}).catch(()=>toast(tr("Не вдалося прочитати файл. Вставте текст вручну.","Could not read the file. Paste the text instead.")));if(window.mammoth)return go();const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js";s.onload=go;s.onerror=()=>toast(tr("Не вдалося завантажити читач Word.","Could not load the Word reader."));document.head.append(s)}
-document.addEventListener("click",e=>{const b=e.target.closest("button,tr.row");if(!b)return;const d=b.dataset;
+document.addEventListener("click",e=>{const b=e.target.closest("button,tr.row");if(!b)return;const d=b.dataset;if(innaClick(d))return;
  if(b.id=="themeBtn"){document.documentElement.classList.toggle("dark");b.textContent=document.documentElement.classList.contains("dark")?"☀️":"🌙";return}
  if(d.role){role=d.role;location.hash=role;render();return}
  if(d.lang){lang=d.lang;if(DIET==DIET_UK||DIET==DIET_RU){DIET=lang=="ru"?DIET_RU:DIET_UK;plan=parseDiet(DIET)}render();return}
@@ -1191,7 +1319,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button,tr.row");
  else if(a=="sendPlan")toast(tr("План надіслано Олені. Вона вже бачить його в застосунку.","Plan sent to Olena. She sees it in the app now."));
  else if(a=="nudge")toast(tr("Нагадування надіслано Юлії в Telegram","Reminder sent to Yulia in Telegram"));
  else if(a=="payLink")toast(tr("Посилання на оплату надіслано Катерині","Payment link sent to Kateryna"));
- else if(a=="invite")sheet(`<h3>${tr("Запросити клієнта","Invite a client")}</h3><p>${tr("Надішліть це посилання в Direct чи Telegram. Клієнт зареєструється й одразу потрапить у вашу програму.","Send this link in Instagram Direct or Telegram. They sign up and land in your program.")}</p><p><b>rytm.app/j/iryna-7k2</b></p>`);
+ else if(a=="invite")inviteSheet();
  else if(a=="newprog")sheet(`<h3>${tr("Нова програма","New program")}</h3><p>${tr("У повній версії: вибираєте вправи зі своєї бібліотеки, задаєте підходи й повтори, копіюєте тижні.","In the full version: pick exercises from your library, set sets and reps, copy weeks.")}</p>`);
  else if(a=="play")toast(tr("Демо: тут відкривається ваше відео вправи","Demo: your exercise video opens here"));
  else if(a=="finish"){doneEx=new Set(WO.map((_,i)=>i));wk.run=false;wk.ph="idle";render();celebrate("🎉",tr("Тренування виконано!","Workout complete!"),tr("Ірина це побачить.","Iryna will see it."))}
@@ -1213,10 +1341,11 @@ document.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0]
  if(e.target.id=="vidIn"){myVids.unshift({n:f.name.replace(/\.[^.]+$/,""),u:URL.createObjectURL(f)});render()}
  if(e.target.id=="techVid"){sentTech=URL.createObjectURL(f);myTech=sentTech;render();toast(tr("Відео надіслано Ірині","Video sent to Iryna"));return}
  if(e.target.id=="snapIn"){runSnap(URL.createObjectURL(f));return}
+ if(e.target.id=="scaleIn"){runScale(URL.createObjectURL(f));return}
  if(e.target.id=="phIn"){photos.unshift(URL.createObjectURL(f));photos=photos.slice(0,3);render()}
  if(e.target.dataset.mph!==undefined){mPh[e.target.dataset.mph]=URL.createObjectURL(f);render();toast(tr("Фото замінено. Клієнт побачить його в Харчуванні.","Photo replaced. The client will see it in Food."));return}
  if(e.target.id=="docx")loadDocx(f)});
-document.addEventListener("input",e=>{if(e.target.id=="dietIn")DIET=e.target.value;
+document.addEventListener("input",e=>{if(e.target.id=="dietIn")DIET=e.target.value;if(e.target.id=="tipIn")tipTx=e.target.value;
  if(e.target.classList.contains("libs")){libQ=e.target.value;const q=libQ.trim().toLowerCase();const box=e.target.closest(".sheet,.panel");box&&box.querySelectorAll("[data-n]").forEach(x=>x.style.display=!q||x.dataset.n.includes(q)?"":"none")}
  if(e.target.dataset.sk){const [i,j,k]=e.target.dataset.sk.split(",");if(SETS[i])SETS[i][+j][k]=e.target.value}});
 addEventListener("change",e=>{const el=e.target;
