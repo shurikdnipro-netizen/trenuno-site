@@ -1,0 +1,96 @@
+// Точка входу застосунку trenuno.com/app/.
+import { render } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { Auth } from './Auth';
+import { Client } from './Client';
+import { initSupabase, registerSW, sb, type Profile } from './lib';
+import { Specialist } from './Specialist';
+import { BigPhoto, Spinner, Toasts } from './ui';
+
+type State = { kind: 'loading' } | { kind: 'not-ready' } | { kind: 'error'; msg: string } | { kind: 'auth' } | { kind: 'in'; me: Profile };
+
+function App() {
+  const [st, setSt] = useState<State>({ kind: 'loading' });
+  const joinCode = new URLSearchParams(location.search).get('join');
+
+  async function load() {
+    try {
+      if (!sb) {
+        const cfg = await initSupabase();
+        if (!cfg.ready) return setSt({ kind: 'not-ready' });
+      }
+      const { data } = await sb.auth.getSession();
+      if (!data.session) return setSt({ kind: 'auth' });
+      const { data: me, error } = await sb.from('profiles').select('*').eq('id', data.session.user.id).maybeSingle();
+      if (error) throw error;
+      if (!me) {
+        await sb.auth.signOut();
+        return setSt({ kind: 'auth' });
+      }
+      // Відкрили посилання-запрошення, вже маючи акаунт: додаємо фахівця.
+      if (joinCode && me.role === 'client') {
+        await sb.rpc('accept_invite', { p_code: joinCode });
+        history.replaceState(null, '', '/app/');
+      }
+      setSt({ kind: 'in', me: me as Profile });
+    } catch (e) {
+      console.error(e);
+      setSt({ kind: 'error', msg: (e as Error).message || String(e) });
+    }
+  }
+
+  useEffect(() => {
+    load();
+    registerSW();
+    // Натиснули на сповіщення, коли застосунок уже відкритий.
+    navigator.serviceWorker?.addEventListener('message', (e) => {
+      if (e.data?.type === 'open' && e.data.url) {
+        const u = new URL(e.data.url);
+        location.hash = u.hash;
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!sb) return;
+    const { data } = sb.auth.onAuthStateChange((ev) => {
+      if (ev === 'SIGNED_OUT') setSt({ kind: 'auth' });
+    });
+    return () => data.subscription.unsubscribe();
+  }, [st.kind === 'loading']);
+
+  let body;
+  if (st.kind === 'loading') body = <div class="boot"><Spinner /></div>;
+  else if (st.kind === 'not-ready')
+    body = (
+      <div class="boot">
+        <img src="/app/icon-192.png" width="64" height="64" alt="" />
+        <h1>Trenuno бета</h1>
+        <p class="muted">Ми саме налаштовуємо застосунок. Зазирніть трохи пізніше.</p>
+      </div>
+    );
+  else if (st.kind === 'error')
+    body = (
+      <div class="boot">
+        <h1>Не вдалося завантажити</h1>
+        <p class="muted">Перевірте інтернет і спробуйте ще раз.</p>
+        <button class="btn" onClick={() => location.reload()}>
+          Спробувати ще раз
+        </button>
+        <p class="muted small">{st.msg}</p>
+      </div>
+    );
+  else if (st.kind === 'auth') body = <Auth joinCode={joinCode} onDone={() => { setSt({ kind: 'loading' }); load(); }} />;
+  else if (st.me.role === 'specialist') body = <Specialist me={st.me} onChanged={load} />;
+  else body = <Client me={st.me} onChanged={load} />;
+
+  return (
+    <>
+      {body}
+      <Toasts />
+      <BigPhoto />
+    </>
+  );
+}
+
+render(<App />, document.getElementById('app')!);

@@ -1,0 +1,532 @@
+// Кабінет фахівця: клієнти, запрошення, картка клієнта (чат, програма, меню, прогрес), стрічка звітів.
+import { useEffect, useState } from 'preact/hooks';
+import { Chat } from './Chat';
+import { errText, firstName, sb, whenLabel, type Check, type FoodLog, type Link, type Plan, type Profile as P, type Weight } from './lib';
+import { MealView, PlanEditor, WorkoutView } from './Plans';
+import { InstallHint, Profile } from './Profile';
+import { FoodList, WeightPanel } from './Tracking';
+import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
+
+interface ClientRow {
+  link: Link;
+  client: P;
+  last?: { body: string; at: string; mine: boolean };
+  unread: number;
+}
+
+function useClients(me: P, tick: number) {
+  const [rows, setRows] = useState<ClientRow[] | null>(null);
+  useEffect(() => {
+    (async () => {
+      const { data: links } = await sb.from('links').select('*').eq('specialist_id', me.id).order('created_at', { ascending: false });
+      const ls = (links || []) as Link[];
+      if (!ls.length) return setRows([]);
+      const ids = ls.map((l) => l.client_id);
+      const [{ data: profs }, { data: msgs }] = await Promise.all([
+        sb.from('profiles').select('*').in('id', ids),
+        sb.from('messages').select('link_id,sender_id,body,photo_path,created_at,read_at').in('link_id', ls.map((l) => l.id)).order('created_at', { ascending: false }).limit(500),
+      ]);
+      const out = ls.map((link) => {
+        const client = (profs || []).find((p) => p.id === link.client_id) as P;
+        const mm = (msgs || []).filter((m) => m.link_id === link.id);
+        const l = mm[0];
+        return {
+          link,
+          client: client || { id: link.client_id, full_name: 'Клієнт', role: 'client', spec_mode: 'both' },
+          last: l ? { body: l.body || '📷 Фото', at: l.created_at, mine: l.sender_id === me.id } : undefined,
+          unread: mm.filter((m) => m.sender_id !== me.id && !m.read_at).length,
+        } as ClientRow;
+      });
+      out.sort((a, b) => (b.last?.at || b.link.created_at).localeCompare(a.last?.at || a.link.created_at));
+      setRows(out);
+    })();
+  }, [me.id, tick]);
+  return rows;
+}
+
+export function Specialist(props: { me: P; onChanged: () => void }) {
+  const { me } = props;
+  const route = useHash();
+  const [tick, setTick] = useState(0);
+  const rows = useClients(me, tick);
+
+  // Нові повідомлення від будь-кого → оновити список і лічильники.
+  useEffect(() => {
+    const ch = sb
+      .channel('spec-inbox')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => setTick((t) => t + 1))
+      .subscribe();
+    const read = () => setTick((t) => t + 1);
+    addEventListener('trenuno-read', read);
+    return () => {
+      sb.removeChannel(ch);
+      removeEventListener('trenuno-read', read);
+    };
+  }, []);
+
+  const unread = (rows || []).reduce((s, r) => s + r.unread, 0);
+  const [section, cid, tab] = route;
+
+  // Посилання зі сповіщення #chat/<link> → картка клієнта.
+  if (section === 'chat' && cid && rows) {
+    const r = rows.find((x) => x.link.id === cid);
+    if (r) go(`client/${r.client.id}/chat`);
+  }
+
+  let body;
+  if (section === 'client' && cid) {
+    const r = rows?.find((x) => x.client.id === cid);
+    body = !rows ? <Spinner /> : r ? <ClientCard me={me} row={r} tab={tab || 'chat'} /> : <Empty>Клієнта не знайдено.</Empty>;
+  } else if (section === 'feed') body = <Feed me={me} rows={rows} />;
+  else if (section === 'profile') body = <Profile me={me} onChanged={props.onChanged} />;
+  else body = <Clients me={me} rows={rows} onChanged={() => setTick(tick + 1)} />;
+
+  const inCard = section === 'client';
+  return (
+    <div class={'shell' + (inCard ? ' in-card' : '')}>
+      <main>{body}</main>
+      {!inCard && (
+        <nav class="tabbar">
+          <a href="#" class={!section || section === 'clients' ? 'on' : ''}>
+            <Icon n="users" />
+            Клієнти{unread > 0 && <em>{unread}</em>}
+          </a>
+          <a href="#feed" class={section === 'feed' ? 'on' : ''}>
+            <Icon n="feed" />
+            Звіти
+          </a>
+          <a href="#profile" class={section === 'profile' ? 'on' : ''}>
+            <Icon n="user" />
+            Профіль
+          </a>
+        </nav>
+      )}
+    </div>
+  );
+}
+
+// ---------- Список клієнтів ----------
+function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void }) {
+  const [inviting, setInviting] = useState(false);
+  return (
+    <div class="page">
+      <div class="page-hd">
+        <h1>Клієнти</h1>
+        <button class="btn coral" onClick={() => setInviting(true)}>
+          <Icon n="plus" /> Запросити
+        </button>
+      </div>
+      <InstallHint />
+      {!props.rows ? (
+        <Spinner />
+      ) : !props.rows.length ? (
+        <Empty icon="👋">
+          <b>Запросіть першого клієнта</b>
+          <br />
+          Натисніть «Запросити», і ми дамо посилання, яке можна переслати у Viber чи Telegram. Клієнту не потрібні ні пароль, ні реєстрація.
+        </Empty>
+      ) : (
+        <div class="list">
+          {props.rows.map((r) => (
+            <a class="list-row" href={`#client/${r.client.id}/chat`}>
+              <Avatar name={r.client.full_name} />
+              <div class="grow">
+                <div class="row between">
+                  <b>{r.client.full_name || 'Без імені'}</b>
+                  {r.last && <span class="muted small">{whenLabel(r.last.at)}</span>}
+                </div>
+                <div class="muted small one-line">{r.last ? (r.last.mine ? 'Ви: ' : '') + r.last.body : 'Приєднався(-лась) ' + whenLabel(r.link.created_at)}</div>
+              </div>
+              {r.unread > 0 && <em class="badge">{r.unread}</em>}
+            </a>
+          ))}
+        </div>
+      )}
+      <PendingInvites me={props.me} key={String(inviting)} />
+      {inviting && (
+        <InviteSheet
+          me={props.me}
+          onClose={() => {
+            setInviting(false);
+            props.onChanged();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function inviteText(me: P, code: string) {
+  const url = `https://trenuno.com/j/${code}`;
+  const who = me.spec_mode === 'nutri' ? 'харчування' : me.spec_mode === 'trainer' ? 'тренування' : 'тренування і харчування';
+  return {
+    url,
+    text: `Привіт! Це ${firstName(me.full_name)}. Тепер ведемо ${who} в застосунку Trenuno: програма, меню і чат в одному місці. Відкрийте посилання, пароль не потрібен: ${url}`,
+  };
+}
+
+function InviteSheet(props: { me: P; onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [code, setCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function create() {
+    setBusy(true);
+    const { data, error } = await sb.rpc('create_invite', { p_client_name: name.trim() });
+    setBusy(false);
+    if (error) toast(errText(error));
+    else setCode(data as string);
+  }
+  const t = code ? inviteText(props.me, code) : null;
+  return (
+    <Sheet title="Запросити клієнта" onClose={props.onClose}>
+      {!t ? (
+        <div class="form">
+          <label>
+            Ім'я клієнта
+            <input value={name} placeholder="Наприклад, Олена Коваль" onInput={(e) => setName((e.target as HTMLInputElement).value)} autoFocus />
+          </label>
+          <p class="muted small">Ми створимо особисте посилання. Клієнт відкриє його на телефоні й одразу потрапить до вас, без пароля.</p>
+          <button class="btn" disabled={busy} onClick={create}>
+            {busy ? 'Створюємо…' : 'Створити запрошення'}
+          </button>
+        </div>
+      ) : (
+        <div class="form">
+          <div class="invite-code">{code}</div>
+          <p class="center">
+            <a href={t.url} target="_blank" rel="noopener">
+              {t.url.replace('https://', '')}
+            </a>
+          </p>
+          <textarea rows={4} readOnly value={t.text} />
+          <div class="share-grid">
+            <a class="btn" href={`viber://forward?text=${encodeURIComponent(t.text)}`}>
+              Viber
+            </a>
+            <a class="btn" href={`https://t.me/share/url?url=${encodeURIComponent(t.url)}&text=${encodeURIComponent(t.text.replace(t.url, '').trim())}`} target="_blank" rel="noopener">
+              Telegram
+            </a>
+            <button
+              class="btn ghost"
+              onClick={async () => {
+                await navigator.clipboard.writeText(t.text);
+                toast('Скопійовано');
+              }}
+            >
+              <Icon n="copy" size={18} /> Копіювати
+            </button>
+            {'share' in navigator && (
+              <button class="btn ghost" onClick={() => navigator.share({ text: t.text }).catch(() => {})}>
+                <Icon n="share" size={18} /> Інше
+              </button>
+            )}
+          </div>
+          <p class="muted small">Код діє 30 днів і лише для однієї людини. Якщо клієнт уже має Trenuno, він може ввести код у Профілі.</p>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function PendingInvites(props: { me: P }) {
+  const [items, setItems] = useState<{ code: string; client_name: string; created_at: string }[]>([]);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    sb.from('invites')
+      .select('code,client_name,created_at')
+      .eq('specialist_id', props.me.id)
+      .is('used_by', null)
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false })
+      .then(({ data }) => setItems(data || []));
+  }, [n]);
+  const [show, setShow] = useState<string | null>(null);
+  if (!items.length) return null;
+  return (
+    <div class="card">
+      <b>Чекаємо, поки приєднаються</b>
+      {items.map((i) => (
+        <div class="row between inv-row">
+          <span>
+            {i.client_name || 'Без імені'} · <code>{i.code}</code>
+          </span>
+          <span class="row">
+            <button class="link small" onClick={() => setShow(i.code)}>
+              Надіслати ще раз
+            </button>
+            <button
+              class="icon-btn"
+              aria-label="Скасувати запрошення"
+              onClick={async () => {
+                if (!confirm('Скасувати це запрошення?')) return;
+                await sb.from('invites').delete().eq('code', i.code);
+                setN(n + 1);
+              }}
+            >
+              <Icon n="trash" size={16} />
+            </button>
+          </span>
+        </div>
+      ))}
+      {show && (
+        <Sheet title="Запрошення" onClose={() => setShow(null)}>
+          <ShareBlock me={props.me} code={show} />
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function ShareBlock(props: { me: P; code: string }) {
+  const t = inviteText(props.me, props.code);
+  return (
+    <div class="form">
+      <div class="invite-code">{props.code}</div>
+      <textarea rows={4} readOnly value={t.text} />
+      <div class="share-grid">
+        <a class="btn" href={`viber://forward?text=${encodeURIComponent(t.text)}`}>
+          Viber
+        </a>
+        <a class="btn" href={`https://t.me/share/url?url=${encodeURIComponent(t.url)}&text=${encodeURIComponent(t.text.replace(t.url, '').trim())}`} target="_blank" rel="noopener">
+          Telegram
+        </a>
+        <button
+          class="btn ghost"
+          onClick={async () => {
+            await navigator.clipboard.writeText(t.text);
+            toast('Скопійовано');
+          }}
+        >
+          Копіювати
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Картка клієнта ----------
+function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
+  const { me, row } = props;
+  const mode = me.spec_mode;
+  const tabs: [string, string][] = [['chat', 'Чат']];
+  if (mode !== 'nutri') tabs.push(['workout', 'Тренування']);
+  if (mode !== 'trainer') tabs.push(['food', 'Харчування']);
+  tabs.push(['progress', 'Прогрес']);
+  const tab = tabs.some(([k]) => k === props.tab) ? props.tab : 'chat';
+  const base = `#client/${row.client.id}/`;
+  return (
+    <div class="card-page">
+      <header class="card-hd">
+        <a href="#" class="icon-btn" aria-label="Назад">
+          <Icon n="back" />
+        </a>
+        <Avatar name={row.client.full_name} size={36} />
+        <b class="grow one-line">{row.client.full_name || 'Клієнт'}</b>
+        <ClientMenu row={row} />
+      </header>
+      <nav class="seg">
+        {tabs.map(([k, l]) => (
+          <a href={base + k} class={k === tab ? 'on' : ''}>
+            {l}
+            {k === 'chat' && row.unread > 0 && <em>{row.unread}</em>}
+          </a>
+        ))}
+      </nav>
+      {tab === 'chat' && <Chat linkId={row.link.id} clientId={row.client.id} meId={me.id} otherName={firstName(row.client.full_name)} />}
+      {tab === 'workout' && <PlansTab row={row} kind="workout" />}
+      {tab === 'food' && (
+        <div class="page">
+          <PlansTab row={row} kind="meal" />
+          <h2 class="sec">Фото тарілок</h2>
+          <FoodList clientId={row.client.id} asSpecialist />
+        </div>
+      )}
+      {tab === 'progress' && (
+        <div class="page">
+          <WeightPanel clientId={row.client.id} asSpecialist />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ClientMenu(props: { row: ClientRow }) {
+  return (
+    <button
+      class="icon-btn"
+      aria-label="Видалити клієнта"
+      title="Видалити клієнта"
+      onClick={async () => {
+        if (!confirm(`Від'єднати ${props.row.client.full_name || 'клієнта'}? Чат, програми й меню для нього буде видалено.`)) return;
+        const { error } = await sb.from('links').delete().eq('id', props.row.link.id);
+        if (error) toast(errText(error));
+        else {
+          go('');
+          location.reload();
+        }
+      }}
+    >
+      <Icon n="trash" size={18} />
+    </button>
+  );
+}
+
+function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
+  const isW = props.kind === 'workout';
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [editing, setEditing] = useState<Plan | 'new' | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    sb.from('plans')
+      .select('*')
+      .eq('link_id', props.row.link.id)
+      .eq('kind', props.kind)
+      .order('created_at', { ascending: false })
+      .then(({ data }) => setPlans((data || []) as Plan[]));
+  }, [props.row.link.id, n]);
+  if (!plans) return <Spinner />;
+  const active = plans.find((p) => p.active);
+  const old = plans.filter((p) => !p.active);
+  return (
+    <div class={isW ? 'page' : ''}>
+      <div class="plans-hd">
+        <h2 class="sec">{isW ? 'Програма тренувань' : 'Меню'}</h2>
+        <div class="row">
+          {active && (
+            <button class="btn small ghost" onClick={() => setEditing(active)}>
+              <Icon n="edit" size={16} /> Змінити
+            </button>
+          )}
+          <button class="btn small" onClick={() => setEditing('new')}>
+            <Icon n="plus" size={16} /> {active ? 'Нова' : isW ? 'Створити програму' : 'Створити меню'}
+          </button>
+        </div>
+      </div>
+      {active ? (
+        isW ? (
+          <WorkoutView plan={active} clientId={props.row.client.id} editable={false} />
+        ) : (
+          <MealView plan={active} clientId={props.row.client.id} editable={false} />
+        )
+      ) : (
+        <Empty icon={isW ? '🏋️' : '🥗'}>
+          {isW ? 'Програми ще немає. Вставте текст чи файл Word, і ми розкладемо його по днях і вправах.' : 'Меню ще немає. Вставте текст чи файл Word, і ми розкладемо його по прийомах їжі.'}
+        </Empty>
+      )}
+      {old.length > 0 && (
+        <details class="archive">
+          <summary>Архів ({old.length})</summary>
+          {old.map((p) => (
+            <div class="row between">
+              <span>
+                {p.title} <span class="muted small">· {new Date(p.created_at).toLocaleDateString('uk-UA')}</span>
+              </span>
+              <button
+                class="link small"
+                onClick={async () => {
+                  await sb.from('plans').update({ active: false }).eq('link_id', props.row.link.id).eq('kind', props.kind);
+                  await sb.from('plans').update({ active: true }).eq('id', p.id);
+                  setN(n + 1);
+                }}
+              >
+                Зробити активною
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
+      {editing && (
+        <PlanEditor
+          linkId={props.row.link.id}
+          kind={props.kind}
+          plan={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            setN(n + 1);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------- Стрічка звітів: тарілки, вага, тренування всіх клієнтів ----------
+type FeedItem =
+  | { kind: 'food'; at: string; client: string; f: FoodLog }
+  | { kind: 'weight'; at: string; client: string; w: Weight }
+  | { kind: 'done'; at: string; client: string; c: Check };
+
+function Feed(props: { me: P; rows: ClientRow[] | null }) {
+  const [items, setItems] = useState<FeedItem[] | null>(null);
+  const [filter, setFilter] = useState<'all' | 'food' | 'weight' | 'done'>('all');
+  useEffect(() => {
+    if (!props.rows) return;
+    const ids = props.rows.map((r) => r.client.id);
+    if (!ids.length) return setItems([]);
+    const since = new Date(Date.now() - 7 * 864e5).toISOString();
+    Promise.all([
+      sb.from('food_logs').select('*').in('client_id', ids).gte('created_at', since).order('created_at', { ascending: false }).limit(100),
+      sb.from('weights').select('*').in('client_id', ids).gte('created_at', since).order('created_at', { ascending: false }).limit(100),
+      sb.from('checks').select('*').in('client_id', ids).gte('created_at', since).like('item_key', '%:done').order('created_at', { ascending: false }).limit(100),
+    ]).then(([f, w, c]) => {
+      const out: FeedItem[] = [
+        ...((f.data || []) as FoodLog[]).map((x) => ({ kind: 'food' as const, at: x.created_at, client: x.client_id, f: x })),
+        ...((w.data || []) as Weight[]).map((x) => ({ kind: 'weight' as const, at: x.created_at, client: x.client_id, w: x })),
+        ...((c.data || []) as Check[]).map((x) => ({ kind: 'done' as const, at: x.created_at, client: x.client_id, c: x })),
+      ];
+      out.sort((a, b) => b.at.localeCompare(a.at));
+      setItems(out);
+    });
+  }, [props.rows?.length]);
+  const nameOf = (id: string) => props.rows?.find((r) => r.client.id === id)?.client.full_name || 'Клієнт';
+  const shown = (items || []).filter((i) => filter === 'all' || i.kind === filter);
+  return (
+    <div class="page">
+      <h1>Звіти за тиждень</h1>
+      <div class="chips">
+        {(
+          [
+            ['all', 'Усе'],
+            ['food', '🍽 Тарілки'],
+            ['weight', '⚖️ Вага'],
+            ['done', '✅ Тренування'],
+          ] as const
+        ).map(([k, l]) => (
+          <button class={'chip' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {!items ? (
+        <Spinner />
+      ) : !shown.length ? (
+        <Empty icon="📋">Тут з'являться фото тарілок, вага й виконані тренування ваших клієнтів.</Empty>
+      ) : (
+        <div class="feed">
+          {shown.map((i) => (
+            <a class="feed-row" href={`#client/${i.client}/${i.kind === 'food' ? 'food' : i.kind === 'weight' ? 'progress' : 'workout'}`}>
+              <Avatar name={nameOf(i.client)} size={36} />
+              <div class="grow">
+                <div class="row between">
+                  <b>{nameOf(i.client)}</b>
+                  <span class="muted small">{whenLabel(i.at)}</span>
+                </div>
+                {i.kind === 'food' && (
+                  <div>
+                    🍽 {i.f.meal}
+                    {i.f.note && <span class="muted"> · {i.f.note}</span>}
+                    {i.f.comment ? <span class="ok small"> · прокоментовано</span> : <span class="coral-t small"> · чекає коментаря</span>}
+                  </div>
+                )}
+                {i.kind === 'weight' && <div>⚖️ {i.w.kg} кг</div>}
+                {i.kind === 'done' && <div>✅ Виконав(-ла) тренування</div>}
+              </div>
+              {i.kind === 'food' && <Photo path={i.f.photo_path} class="thumb" onOpen={() => go(`client/${i.client}/food`)} />}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

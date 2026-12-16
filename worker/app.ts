@@ -1,0 +1,454 @@
+// Сервер для бети застосунку trenuno.com/app/.
+// Застосунок сам читає й пише дані в Supabase (доступи захищені правилами RLS у supabase/beta.sql).
+// Тут лише те, що потребує секретного ключа: реєстрація, вхід за кодом, сповіщення, Telegram-бот.
+//
+// Секрети Cloudflare (Worker «trenuno» → Settings → Variables and Secrets):
+//   SUPABASE_URL          https://xxxx.supabase.co
+//   SUPABASE_ANON_KEY     publishable key (sb_publishable_...) — публічний
+//   SUPABASE_SECRET_KEY   secret key (sb_secret_...) — лише тут, ніколи не на сайті
+//   TELEGRAM_BOT_TOKEN    токен бота від @BotFather (необов'язково)
+import { generateVapidKeys, sendPush, type PushSub, type VapidKeys } from './webpush';
+
+export interface AppEnv {
+  LIMITER: DurableObjectNamespace<{
+    reserve(day: string, who: string, perVisitor: number, total: number):
+      { ok: true; left: number } | { ok: false; reason: 'visitor' | 'total' };
+  }>;
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
+  SUPABASE_SECRET_KEY?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+}
+
+const SITE = 'https://trenuno.com';
+const PUSH_SUBJECT = 'mailto:hello@trenuno.com';
+const CLIENT_EMAIL_DOMAIN = 'clients.trenuno.com'; // технічні адреси клієнтів, листи на них не надсилаються
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+const fail = (error: string, status = 400) => json({ error }, status);
+
+function configured(env: AppEnv): env is AppEnv & Required<Pick<AppEnv, 'SUPABASE_URL' | 'SUPABASE_ANON_KEY' | 'SUPABASE_SECRET_KEY'>> {
+  return Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY && env.SUPABASE_SECRET_KEY);
+}
+
+// Запит до Supabase із секретним ключем (обходить RLS, тому лише для перевірених дій).
+async function sb(env: AppEnv, path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set('apikey', env.SUPABASE_SECRET_KEY!);
+  headers.set('Authorization', `Bearer ${env.SUPABASE_SECRET_KEY}`);
+  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
+  return fetch(`${env.SUPABASE_URL!.replace(/\/$/, '')}${path}`, { ...init, headers });
+}
+
+async function sbJson<T>(env: AppEnv, path: string, init: RequestInit = {}): Promise<T> {
+  const res = await sb(env, path, init);
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Supabase ${res.status} ${path.split('?')[0]}: ${text.slice(0, 300)}`);
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+// Хто робить запит: перевіряємо токен входу користувача в Supabase.
+async function currentUser(request: Request, env: AppEnv): Promise<{ id: string } | null> {
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  const res = await fetch(`${env.SUPABASE_URL!.replace(/\/$/, '')}/auth/v1/user`, {
+    headers: { apikey: env.SUPABASE_ANON_KEY!, Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return null;
+  const u = (await res.json()) as { id?: string };
+  return u.id ? { id: u.id } : null;
+}
+
+// Обмеження частоти (реєстрації, спроби кодів) — щоб ніхто не перебирав коди.
+async function allow(request: Request, env: AppEnv, bucket: string, perIp: number, total: number) {
+  const day = new Date().toISOString().slice(0, 13); // година
+  const ip = request.headers.get('cf-connecting-ip') || 'local';
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${day}|${ip}|app`));
+  const who = `${bucket}:${[...new Uint8Array(hash).slice(0, 10)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  const limiter = env.LIMITER.get(env.LIMITER.idFromName(`app-${bucket}`));
+  const r = await limiter.reserve(day, who, perIp, total);
+  return r.ok;
+}
+
+function randomPassword(): string {
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...b));
+}
+
+// Створює одноразовий «ключ входу» для користувача (без листа на пошту).
+async function sessionToken(env: AppEnv, email: string): Promise<string> {
+  const r = await sbJson<{ hashed_token?: string; properties?: { hashed_token?: string } }>(
+    env,
+    '/auth/v1/admin/generate_link',
+    { method: 'POST', body: JSON.stringify({ type: 'magiclink', email }) },
+  );
+  const t = r.properties?.hashed_token || r.hashed_token;
+  if (!t) throw new Error('generate_link без hashed_token');
+  return t;
+}
+
+async function getUserEmail(env: AppEnv, id: string): Promise<string> {
+  const u = await sbJson<{ email?: string }>(env, `/auth/v1/admin/users/${id}`);
+  if (!u.email) throw new Error('У користувача немає email');
+  return u.email;
+}
+
+// ---------- /api/app/config ----------
+let vapidCache: VapidKeys | null = null;
+
+async function vapid(env: AppEnv): Promise<VapidKeys> {
+  if (vapidCache) return vapidCache;
+  const rows = await sbJson<{ value: string }[]>(env, '/rest/v1/app_secrets?key=eq.vapid&select=value');
+  if (rows[0]) return (vapidCache = JSON.parse(rows[0].value));
+  // Перший запуск: створюємо ключі для сповіщень і зберігаємо в базі.
+  const keys = await generateVapidKeys();
+  await sb(env, '/rest/v1/app_secrets', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=ignore-duplicates' },
+    body: JSON.stringify({ key: 'vapid', value: JSON.stringify(keys) }),
+  });
+  const again = await sbJson<{ value: string }[]>(env, '/rest/v1/app_secrets?key=eq.vapid&select=value');
+  return (vapidCache = JSON.parse(again[0].value));
+}
+
+let botNameCache: string | null = null;
+async function botName(env: AppEnv): Promise<string | null> {
+  if (!env.TELEGRAM_BOT_TOKEN) return null;
+  if (botNameCache) return botNameCache;
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getMe`);
+  const j = (await r.json()) as { ok: boolean; result?: { username: string } };
+  return (botNameCache = j.ok && j.result ? j.result.username : null);
+}
+
+async function config(env: AppEnv): Promise<Response> {
+  if (!configured(env)) return json({ ready: false });
+  let vapidPublicKey: string | null = null;
+  try {
+    vapidPublicKey = (await vapid(env)).publicKey;
+  } catch (e) {
+    console.error('VAPID:', e);
+  }
+  let bot: string | null = null;
+  try {
+    bot = await botName(env);
+  } catch (e) {
+    console.error('Telegram getMe:', e);
+  }
+  return json({ ready: true, url: env.SUPABASE_URL, key: env.SUPABASE_ANON_KEY, vapidPublicKey, bot });
+}
+
+// ---------- /api/app/register: реєстрація фахівця ----------
+async function register(request: Request, env: AppEnv): Promise<Response> {
+  const b = (await request.json().catch(() => ({}))) as Record<string, string>;
+  const email = String(b.email || '').trim().toLowerCase();
+  const password = String(b.password || '');
+  const name = String(b.name || '').trim().slice(0, 80);
+  const mode = ['both', 'trainer', 'nutri'].includes(b.mode) ? b.mode : 'both';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Перевірте email.');
+  if (email.endsWith(`@${CLIENT_EMAIL_DOMAIN}`)) return fail('Цей email не підходить.');
+  if (password.length < 8) return fail('Пароль має бути щонайменше 8 символів.');
+  if (!name) return fail('Вкажіть ім\'я.');
+  if (!(await allow(request, env, 'register', 10, 300))) return fail('Забагато спроб. Спробуйте за годину.', 429);
+
+  const res = await sb(env, '/auth/v1/admin/users', {
+    method: 'POST',
+    body: JSON.stringify({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: name, spec_mode: mode },
+      app_metadata: { role: 'specialist' },
+    }),
+  });
+  if (!res.ok) {
+    const t = await res.text();
+    if (res.status === 422 || /already|exists|registered/i.test(t)) {
+      return fail('Такий email уже зареєстровано. Спробуйте увійти.', 409);
+    }
+    console.error('register:', res.status, t.slice(0, 300));
+    return fail('Не вдалося зареєструватися. Спробуйте ще раз.', 500);
+  }
+  return json({ ok: true });
+}
+
+// ---------- /api/app/code: код запрошення або код входу ----------
+async function enterCode(request: Request, env: AppEnv): Promise<Response> {
+  const b = (await request.json().catch(() => ({}))) as Record<string, string>;
+  const raw = String(b.code || '').toUpperCase().replace(/[\s-]/g, '');
+  if (!(await allow(request, env, 'code', 30, 2000))) return fail('Забагато спроб. Спробуйте за годину.', 429);
+
+  // Код входу на новому пристрої: 8 цифр.
+  if (/^\d{8}$/.test(raw)) {
+    const rows = await sbJson<{ user_id: string; expires_at: string }[]>(
+      env,
+      `/rest/v1/login_codes?code=eq.${raw}&select=user_id,expires_at`,
+    );
+    const row = rows[0];
+    if (!row || new Date(row.expires_at) < new Date()) return fail('Код входу не знайдено або він застарів.', 404);
+    await sb(env, `/rest/v1/login_codes?code=eq.${raw}`, { method: 'DELETE' });
+    const token = await sessionToken(env, await getUserEmail(env, row.user_id));
+    return json({ kind: 'login', token });
+  }
+
+  // Код запрошення від фахівця: 6 символів.
+  if (!/^[A-Z0-9]{6}$/.test(raw)) return fail('Перевірте код: у запрошенні 6 символів, у коді входу 8 цифр.');
+  const invites = await sbJson<{ code: string; client_name: string; expires_at: string; used_by: string | null }[]>(
+    env,
+    `/rest/v1/invites?code=eq.${raw}&select=code,client_name,expires_at,used_by`,
+  );
+  const inv = invites[0];
+  if (!inv || new Date(inv.expires_at) < new Date()) return fail('Код запрошення не знайдено або він застарів.', 404);
+
+  // Уже увійшов (наприклад, клієнт додає другого фахівця) — новий акаунт не потрібен.
+  const me = await currentUser(request, env);
+  if (me) return json({ kind: 'invite', code: raw });
+
+  if (inv.used_by) {
+    return fail('Цей код уже використано. Відкрийте застосунок на телефоні, де ви вже увійшли, або попросіть у фахівця новий код.', 409);
+  }
+  const name = String(b.name || inv.client_name || '').trim().slice(0, 80);
+  const email = `c-${crypto.randomUUID()}@${CLIENT_EMAIL_DOMAIN}`;
+  const created = await sb(env, '/auth/v1/admin/users', {
+    method: 'POST',
+    body: JSON.stringify({
+      email,
+      password: randomPassword(),
+      email_confirm: true,
+      user_metadata: { full_name: name },
+      app_metadata: { role: 'client' },
+    }),
+  });
+  if (!created.ok) {
+    console.error('client create:', created.status, (await created.text()).slice(0, 300));
+    return fail('Не вдалося створити акаунт. Спробуйте ще раз.', 500);
+  }
+  const token = await sessionToken(env, email);
+  return json({ kind: 'invite', code: raw, token });
+}
+
+// ---------- /api/app/login-code: код для входу на іншому телефоні ----------
+async function loginCode(request: Request, env: AppEnv): Promise<Response> {
+  const me = await currentUser(request, env);
+  if (!me) return fail('Увійдіть ще раз.', 401);
+  await sb(env, `/rest/v1/login_codes?user_id=eq.${me.id}`, { method: 'DELETE' });
+  await sb(env, `/rest/v1/login_codes?expires_at=lt.${new Date().toISOString()}`, { method: 'DELETE' });
+  for (let i = 0; i < 5; i++) {
+    const n = crypto.getRandomValues(new Uint32Array(1))[0] % 100_000_000;
+    const code = String(n).padStart(8, '0');
+    const expires = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    const res = await sb(env, '/rest/v1/login_codes', {
+      method: 'POST',
+      body: JSON.stringify({ code, user_id: me.id, expires_at: expires }),
+    });
+    if (res.ok) return json({ code, expires });
+  }
+  return fail('Не вдалося створити код. Спробуйте ще раз.', 500);
+}
+
+// ---------- Сповіщення ----------
+type Note = { title: string; body: string; url: string; tag: string };
+
+async function deliver(env: AppEnv, userIds: string[], note: Note) {
+  if (!userIds.length) return;
+  const ids = userIds.join(',');
+  const [subs, tgs] = await Promise.all([
+    sbJson<(PushSub & { id: string })[]>(env, `/rest/v1/push_subs?user_id=in.(${ids})&select=id,endpoint,p256dh,auth`),
+    sbJson<{ chat_id: number | null }[]>(env, `/rest/v1/tg_links?user_id=in.(${ids})&chat_id=not.is.null&select=chat_id`),
+  ]);
+  const jobs: Promise<unknown>[] = [];
+  if (subs.length) {
+    const keys = await vapid(env);
+    for (const s of subs) {
+      jobs.push(
+        sendPush(s, note, keys, PUSH_SUBJECT)
+          .then((status) => {
+            if (status === 404 || status === 410) return sb(env, `/rest/v1/push_subs?id=eq.${s.id}`, { method: 'DELETE' });
+            if (status >= 400) console.error('push status', status);
+          })
+          .catch((e) => console.error('push:', e)),
+      );
+    }
+  }
+  if (env.TELEGRAM_BOT_TOKEN) {
+    for (const t of tgs) {
+      jobs.push(
+        tg(env, 'sendMessage', {
+          chat_id: t.chat_id,
+          text: `🔔 ${note.title}\n${note.body}`,
+          reply_markup: { inline_keyboard: [[{ text: 'Відкрити Trenuno', url: SITE + note.url }]] },
+        }).catch((e) => console.error('tg:', e)),
+      );
+    }
+  }
+  await Promise.all(jobs);
+}
+
+const short = (s: string, n = 120) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Promise<Response> {
+  const me = await currentUser(request, env);
+  if (!me) return fail('Увійдіть ще раз.', 401);
+  const b = (await request.json().catch(() => ({}))) as { type?: string; id?: string };
+  const id = String(b.id || '');
+  if (!/^[0-9a-f-]{36}$/.test(id)) return fail('Немає id.');
+
+  const name = async (uid: string) =>
+    (await sbJson<{ full_name: string }[]>(env, `/rest/v1/profiles?id=eq.${uid}&select=full_name`))[0]?.full_name ||
+    'Trenuno';
+  const specialistsOf = async (cid: string) =>
+    (await sbJson<{ specialist_id: string }[]>(env, `/rest/v1/links?client_id=eq.${cid}&select=specialist_id`)).map(
+      (l) => l.specialist_id,
+    );
+
+  let to: string[] = [];
+  let note: Note | null = null;
+
+  if (b.type === 'message') {
+    const m = (await sbJson<{ sender_id: string; body: string; photo_path: string | null; link_id: string; links: { specialist_id: string; client_id: string } }[]>(
+      env,
+      `/rest/v1/messages?id=eq.${id}&select=sender_id,body,photo_path,link_id,links(specialist_id,client_id)`,
+    ))[0];
+    if (!m || m.sender_id !== me.id) return fail('Немає доступу.', 403);
+    const other = m.links.specialist_id === me.id ? m.links.client_id : m.links.specialist_id;
+    to = [other];
+    note = {
+      title: await name(me.id),
+      body: m.body ? short(m.body) : '📷 Фото',
+      url: `/app/#chat/${m.link_id}`,
+      tag: `chat-${m.link_id}`,
+    };
+  } else if (b.type === 'food') {
+    const f = (await sbJson<{ client_id: string; meal: string }[]>(env, `/rest/v1/food_logs?id=eq.${id}&select=client_id,meal`))[0];
+    if (!f || f.client_id !== me.id) return fail('Немає доступу.', 403);
+    to = await specialistsOf(me.id);
+    note = { title: await name(me.id), body: `🍽 Фото тарілки${f.meal ? ` (${f.meal.toLowerCase()})` : ''}`, url: `/app/#client/${me.id}/food`, tag: `food-${me.id}` };
+  } else if (b.type === 'weight') {
+    const w = (await sbJson<{ client_id: string; kg: number }[]>(env, `/rest/v1/weights?id=eq.${id}&select=client_id,kg`))[0];
+    if (!w || w.client_id !== me.id) return fail('Немає доступу.', 403);
+    to = await specialistsOf(me.id);
+    note = { title: await name(me.id), body: `⚖️ Вага ${w.kg} кг`, url: `/app/#client/${me.id}/progress`, tag: `weight-${me.id}` };
+  } else if (b.type === 'plan') {
+    const p = (await sbJson<{ kind: string; title: string; links: { specialist_id: string; client_id: string } }[]>(
+      env,
+      `/rest/v1/plans?id=eq.${id}&select=kind,title,links(specialist_id,client_id)`,
+    ))[0];
+    if (!p || p.links.specialist_id !== me.id) return fail('Немає доступу.', 403);
+    to = [p.links.client_id];
+    note = {
+      title: await name(me.id),
+      body: `${p.kind === 'workout' ? '🏋️ Нова програма тренувань' : '🥗 Нове меню'}${p.title ? `: ${short(p.title, 60)}` : ''}`,
+      url: p.kind === 'workout' ? '/app/#workout' : '/app/#food',
+      tag: `plan-${id}`,
+    };
+  } else if (b.type === 'comment') {
+    const f = (await sbJson<{ client_id: string; comment: string; commented_by: string }[]>(
+      env,
+      `/rest/v1/food_logs?id=eq.${id}&select=client_id,comment,commented_by`,
+    ))[0];
+    if (!f || f.commented_by !== me.id) return fail('Немає доступу.', 403);
+    to = [f.client_id];
+    note = { title: await name(me.id), body: `💬 Коментар до тарілки: ${short(f.comment, 100)}`, url: '/app/#food', tag: `comment-${id}` };
+  } else if (b.type === 'workout_done') {
+    // id = plan id
+    const p = (await sbJson<{ title: string; links: { specialist_id: string; client_id: string } }[]>(
+      env,
+      `/rest/v1/plans?id=eq.${id}&select=title,links(specialist_id,client_id)`,
+    ))[0];
+    if (!p || p.links.client_id !== me.id) return fail('Немає доступу.', 403);
+    to = [p.links.specialist_id];
+    note = { title: await name(me.id), body: '✅ Тренування виконано', url: `/app/#client/${me.id}/workout`, tag: `done-${id}` };
+  } else {
+    return fail('Невідомий тип.');
+  }
+
+  // Надсилаємо у фоні, щоб застосунок не чекав.
+  ctx.waitUntil(deliver(env, to, note).catch((e) => console.error('deliver:', e)));
+  return json({ ok: true });
+}
+
+// ---------- Telegram-бот ----------
+async function tg(env: AppEnv, method: string, body: unknown) {
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return r.json();
+}
+
+async function tgSecret(env: AppEnv): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`tg|${env.TELEGRAM_BOT_TOKEN}`));
+  return [...new Uint8Array(h).slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Відкрити один раз trenuno.com/api/telegram/setup після додавання токена бота.
+async function telegramSetup(env: AppEnv): Promise<Response> {
+  if (!env.TELEGRAM_BOT_TOKEN) return fail('Токен бота ще не додано.', 503);
+  const r = await tg(env, 'setWebhook', {
+    url: `${SITE}/api/telegram`,
+    secret_token: await tgSecret(env),
+    allowed_updates: ['message'],
+  });
+  await tg(env, 'setMyDescription', {
+    description: 'Сповіщення Trenuno: нові повідомлення від тренера чи нутриціолога, програми й меню.',
+  });
+  return json({ ok: (r as { ok: boolean }).ok, telegram: r });
+}
+
+async function telegramWebhook(request: Request, env: AppEnv): Promise<Response> {
+  if (!env.TELEGRAM_BOT_TOKEN || !configured(env)) return json({ ok: true });
+  if (request.headers.get('x-telegram-bot-api-secret-token') !== (await tgSecret(env))) return fail('no', 403);
+  const u = (await request.json().catch(() => ({}))) as { message?: { chat: { id: number }; text?: string } };
+  const msg = u.message;
+  if (!msg?.text) return json({ ok: true });
+  const chat = msg.chat.id;
+  const m = msg.text.match(/^\/start\s+([a-f0-9]{24})$/);
+  if (m) {
+    const rows = await sbJson<{ user_id: string }[]>(
+      env,
+      `/rest/v1/tg_links?link_code=eq.${m[1]}&select=user_id`,
+      { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ chat_id: chat, connected_at: new Date().toISOString() }) },
+    );
+    await tg(env, 'sendMessage', {
+      chat_id: chat,
+      text: rows.length
+        ? '✅ Готово! Сюди приходитимуть сповіщення Trenuno: нові повідомлення, програми й меню.'
+        : 'Посилання застаріло. Відкрийте Trenuno → Профіль → «Сповіщення в Telegram» ще раз.',
+    });
+  } else if (msg.text === '/stop') {
+    await sb(env, `/rest/v1/tg_links?chat_id=eq.${chat}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ chat_id: null, connected_at: null }),
+    });
+    await tg(env, 'sendMessage', { chat_id: chat, text: 'Сповіщення вимкнено. Увімкнути знову можна в Trenuno → Профіль.' });
+  } else {
+    await tg(env, 'sendMessage', {
+      chat_id: chat,
+      text: 'Я надсилаю сповіщення Trenuno. Щоб підключити, відкрийте застосунок → Профіль → «Сповіщення в Telegram».\nВідповідати тренеру можна в самому застосунку: ' + SITE + '/app/',
+    });
+  }
+  return json({ ok: true });
+}
+
+// ---------- Маршрути ----------
+export async function handleApp(request: Request, env: AppEnv, ctx: ExecutionContext, path: string): Promise<Response> {
+  try {
+    if (path === '/api/app/config') return await config(env);
+    if (path === '/api/telegram/setup') return await telegramSetup(env);
+    if (path === '/api/telegram' && request.method === 'POST') return await telegramWebhook(request, env);
+    if (!configured(env)) return fail('Бета ще налаштовується.', 503);
+    if (request.method !== 'POST') return fail('Метод не підтримується.', 405);
+    if (path === '/api/app/register') return await register(request, env);
+    if (path === '/api/app/code') return await enterCode(request, env);
+    if (path === '/api/app/login-code') return await loginCode(request, env);
+    if (path === '/api/app/notify') return await notify(request, env, ctx);
+    return fail('Не знайдено.', 404);
+  } catch (e) {
+    console.error('app api:', e);
+    return fail('Помилка сервера. Спробуйте ще раз.', 500);
+  }
+}

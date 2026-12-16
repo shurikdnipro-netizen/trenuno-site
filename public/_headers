@@ -1,2 +1,7 @@
 /demo/*
   X-Robots-Tag: noindex, nofollow
+/app/*
+  X-Robots-Tag: noindex, nofollow
+/app/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /app/
