@@ -1,0 +1,318 @@
+// Застосунок клієнта: Сьогодні, Тренування, Харчування, Прогрес, Чат.
+import { useEffect, useState } from 'preact/hooks';
+import { Chat } from './Chat';
+import { api, firstName, isIOS, isStandalone, pushState, sb, type Link, type Plan, type Profile as P } from './lib';
+import { MealView, WorkoutView } from './Plans';
+import { InstallHint, Profile } from './Profile';
+import { AddFood, AddWeight, FoodList, WeightPanel } from './Tracking';
+import { Avatar, Empty, go, Icon, PhotoPick, Spinner, useHash } from './ui';
+
+interface Spec {
+  link: Link;
+  spec: P;
+  unread: number;
+}
+
+export function Client(props: { me: P; onChanged: () => void }) {
+  const { me } = props;
+  const route = useHash();
+  const [specs, setSpecs] = useState<Spec[] | null>(null);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    (async () => {
+      const { data: links } = await sb.from('links').select('*').eq('client_id', me.id).order('created_at');
+      const ls = (links || []) as Link[];
+      if (!ls.length) {
+        setSpecs([]);
+        return;
+      }
+      const [{ data: profs }, { data: unread }, { data: pl }] = await Promise.all([
+        sb.from('profiles').select('*').in('id', ls.map((l) => l.specialist_id)),
+        sb.from('messages').select('link_id').in('link_id', ls.map((l) => l.id)).neq('sender_id', me.id).is('read_at', null),
+        sb.from('plans').select('*').in('link_id', ls.map((l) => l.id)).eq('active', true).order('updated_at', { ascending: false }),
+      ]);
+      setSpecs(
+        ls.map((link) => ({
+          link,
+          spec: ((profs || []).find((p) => p.id === link.specialist_id) as P) || { id: link.specialist_id, full_name: 'Фахівець', role: 'specialist', spec_mode: 'both' },
+          unread: (unread || []).filter((m) => m.link_id === link.id).length,
+        })),
+      );
+      setPlans((pl || []) as Plan[]);
+    })();
+  }, [me.id, tick]);
+
+  useEffect(() => {
+    const ch = sb
+      .channel('client-inbox')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => setTick((t) => t + 1))
+      .subscribe();
+    const read = () => setTick((t) => t + 1);
+    addEventListener('trenuno-read', read);
+    const vis = () => document.visibilityState === 'visible' && setTick((t) => t + 1);
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      sb.removeChannel(ch);
+      removeEventListener('trenuno-read', read);
+      document.removeEventListener('visibilitychange', vis);
+    };
+  }, []);
+
+  if (!specs) return <Spinner />;
+
+  const hasWorkout = specs.some((s) => s.spec.spec_mode !== 'nutri') || plans.some((p) => p.kind === 'workout');
+  const hasFood = specs.some((s) => s.spec.spec_mode !== 'trainer') || plans.some((p) => p.kind === 'meal');
+  const unread = specs.reduce((s, x) => s + x.unread, 0);
+  const [section, arg] = route;
+
+  let body;
+  if (!specs.length && section !== 'profile') body = <NoSpecialist me={me} onChanged={() => setTick(tick + 1)} />;
+  else if (section === 'workout') body = <PlansPage me={me} plans={plans.filter((p) => p.kind === 'workout')} specs={specs} kind="workout" />;
+  else if (section === 'food') body = <FoodPage me={me} plans={plans.filter((p) => p.kind === 'meal')} specs={specs} />;
+  else if (section === 'progress') body = <div class="page"><h1>Прогрес</h1><WeightPanel clientId={me.id} asSpecialist={false} /></div>;
+  else if (section === 'chat') body = <ChatPage me={me} specs={specs} linkId={arg} />;
+  else if (section === 'profile') body = <Profile me={me} onChanged={() => { props.onChanged(); setTick(tick + 1); }} />;
+  else body = <Today me={me} specs={specs} plans={plans} hasWorkout={hasWorkout} hasFood={hasFood} />;
+
+  const tabs: [string, string, string][] = [['', 'home', 'Сьогодні']];
+  if (hasWorkout) tabs.push(['workout', 'dumbbell', 'Тренування']);
+  if (hasFood) tabs.push(['food', 'food', 'Харчування']);
+  tabs.push(['progress', 'chart', 'Прогрес'], ['chat', 'chat', 'Чат']);
+  const cur = section || '';
+  const inChat = section === 'chat' && (arg || specs.length === 1);
+
+  return (
+    <div class={'shell' + (inChat ? ' in-chat' : '')}>
+      <main>{body}</main>
+      <nav class="tabbar">
+        {tabs.map(([k, ic, l]) => (
+          <a href={'#' + k} class={cur === k ? 'on' : ''}>
+            <Icon n={ic} />
+            {l}
+            {k === 'chat' && unread > 0 && <em>{unread}</em>}
+          </a>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function NoSpecialist(props: { me: P; onChanged: () => void }) {
+  return (
+    <div class="page">
+      <h1>Вітаємо, {firstName(props.me.full_name)}!</h1>
+      <Empty icon="🔗">
+        Ви ще не підключені до тренера чи нутриціолога. Попросіть у фахівця посилання-запрошення або введіть код у{' '}
+        <a href="#profile">Профілі</a>.
+      </Empty>
+    </div>
+  );
+}
+
+// ---------- Сьогодні ----------
+function Today(props: { me: P; specs: Spec[]; plans: Plan[]; hasWorkout: boolean; hasFood: boolean }) {
+  const { me } = props;
+  const [food, setFood] = useState<File | 'pick' | null>(null);
+  const [weight, setWeight] = useState(false);
+  const [lastMsg, setLastMsg] = useState<{ body: string; who: string; link: string } | null>(null);
+  const workout = props.plans.find((p) => p.kind === 'workout');
+  const meal = props.plans.find((p) => p.kind === 'meal');
+
+  useEffect(() => {
+    sb.from('messages')
+      .select('body,sender_id,link_id,photo_path')
+      .in('link_id', props.specs.map((s) => s.link.id))
+      .neq('sender_id', me.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .then(({ data }) => {
+        const m = data?.[0];
+        if (m) setLastMsg({ body: m.body || '📷 Фото', who: props.specs.find((s) => s.link.id === m.link_id)?.spec.full_name || '', link: m.link_id });
+      });
+  }, [props.specs.length]);
+
+  const date = new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+  return (
+    <div class="page">
+      <div class="page-hd">
+        <div>
+          <h1>Привіт, {firstName(me.full_name) || 'друже'}</h1>
+          <p class="muted cap">{date}</p>
+        </div>
+        <a href="#profile" class="round-btn" aria-label="Профіль">
+          <Icon n="user" />
+        </a>
+      </div>
+
+      <FirstSteps me={me} />
+
+      <div class="quick">
+        {props.hasWorkout && (
+          <a class="q coral" href="#workout">
+            <span>🏋️</span>
+            {workout ? 'Почати тренування' : 'Тренування'}
+          </a>
+        )}
+        {props.hasFood && (
+          <PhotoPick class="q" label="Фото тарілки" onPick={(f) => setFood(f)} />
+        )}
+        <button class="q" onClick={() => setWeight(true)}>
+          <span>⚖️</span>Записати вагу
+        </button>
+      </div>
+      {props.hasFood && <p class="muted small q-hint">📷 — сфотографуйте тарілку, фахівець побачить і прокоментує.</p>}
+
+      {lastMsg && (
+        <a class="card msg-preview" href={`#chat/${lastMsg.link}`}>
+          <b class="teal-t">{lastMsg.who}</b>
+          <div class="one-line-2">{lastMsg.body}</div>
+        </a>
+      )}
+
+      {meal && (
+        <div class="card">
+          <MealView plan={meal} clientId={me.id} editable />
+        </div>
+      )}
+      {!workout && !meal && <Empty icon="⏳">Фахівець ще готує вашу програму. Як тільки вона буде, ви отримаєте сповіщення.</Empty>}
+
+      {food && food !== 'pick' && <AddFood clientId={me.id} file={food} onClose={() => setFood(null)} onSaved={() => setFood(null)} />}
+      {weight && <AddWeight clientId={me.id} onClose={() => setWeight(false)} onSaved={() => setWeight(false)} />}
+    </div>
+  );
+}
+
+// Підказки першого запуску: встановити на екран, увімкнути сповіщення, код для iPhone.
+function FirstSteps(props: { me: P }) {
+  const [push, setPush] = useState<string>('…');
+  const [code, setCode] = useState<string | null>(null);
+  useEffect(() => {
+    pushState().then(setPush);
+    // Щойно приєднався в Safari на iPhone: даємо код, щоб увійти з іконки на екрані «Додому».
+    if (sessionStorage.getItem('trenuno-just-joined') && isIOS() && !isStandalone()) {
+      api<{ code: string }>('login-code').then((r) => setCode(r.code)).catch(() => {});
+    }
+  }, []);
+  if (code)
+    return (
+      <div class="card tip">
+        <b>Додайте Trenuno на екран «Додому»</b>
+        <ol class="steps">
+          <li>
+            Натисніть «Поділитися» <Icon n="share" size={16} /> внизу Safari → «На екран Додому».
+          </li>
+          <li>Відкрийте Trenuno з іконки і введіть код входу:</li>
+        </ol>
+        <div class="login-code">
+          {code.slice(0, 4)} {code.slice(4)}
+        </div>
+        <p class="muted small">Так працюватимуть сповіщення від фахівця. Код діє 24 години.</p>
+      </div>
+    );
+  if (!isStandalone()) return <InstallHint />;
+  if (push === 'off')
+    return (
+      <a class="card tip" href="#profile">
+        <b>🔔 Увімкніть сповіщення</b>
+        <div class="small">Щоб не пропустити повідомлення і нову програму від фахівця. Профіль → Сповіщення.</div>
+      </a>
+    );
+  return null;
+}
+
+// ---------- Тренування / Харчування ----------
+function specName(specs: Spec[], linkId: string) {
+  return specs.find((s) => s.link.id === linkId)?.spec.full_name || '';
+}
+
+function PlansPage(props: { me: P; plans: Plan[]; specs: Spec[]; kind: 'workout' }) {
+  return (
+    <div class="page">
+      <h1>Тренування</h1>
+      {!props.plans.length ? (
+        <Empty icon="🏋️">Програми ще немає. Коли фахівець її надішле, вона з'явиться тут.</Empty>
+      ) : (
+        props.plans.map((p) => (
+          <div>
+            {props.specs.length > 1 && <p class="muted small">від {specName(props.specs, p.link_id)}</p>}
+            <WorkoutView plan={p} clientId={props.me.id} editable />
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+function FoodPage(props: { me: P; plans: Plan[]; specs: Spec[] }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [n, setN] = useState(0);
+  return (
+    <div class="page">
+      <div class="page-hd">
+        <h1>Харчування</h1>
+        <PhotoPick class="btn coral" label="Фото тарілки" onPick={setFile} />
+      </div>
+      {props.plans.map((p) => (
+        <div class="card">
+          {props.specs.length > 1 && <p class="muted small">від {specName(props.specs, p.link_id)}</p>}
+          <MealView plan={p} clientId={props.me.id} editable />
+        </div>
+      ))}
+      <h2 class="sec">Мої тарілки</h2>
+      <FoodList clientId={props.me.id} asSpecialist={false} reload={n} />
+      {file && (
+        <AddFood
+          clientId={props.me.id}
+          file={file}
+          onClose={() => setFile(null)}
+          onSaved={() => {
+            setFile(null);
+            setN(n + 1);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------- Чат ----------
+function ChatPage(props: { me: P; specs: Spec[]; linkId?: string }) {
+  const s = props.specs.find((x) => x.link.id === props.linkId) || (props.specs.length === 1 ? props.specs[0] : null);
+  if (s)
+    return (
+      <div class="card-page">
+        <header class="card-hd">
+          {props.specs.length > 1 && (
+            <a href="#chat" class="icon-btn" aria-label="Назад">
+              <Icon n="back" />
+            </a>
+          )}
+          <Avatar name={s.spec.full_name} size={36} />
+          <div class="grow">
+            <b class="one-line">{s.spec.full_name}</b>
+            <div class="muted small">{s.spec.spec_mode === 'nutri' ? 'нутриціолог' : s.spec.spec_mode === 'trainer' ? 'тренер' : 'тренер і нутриціолог'}</div>
+          </div>
+        </header>
+        <Chat linkId={s.link.id} clientId={props.me.id} meId={props.me.id} otherName={firstName(s.spec.full_name)} />
+      </div>
+    );
+  return (
+    <div class="page">
+      <h1>Чат</h1>
+      <div class="list">
+        {props.specs.map((x) => (
+          <a class="list-row" href={`#chat/${x.link.id}`} onClick={() => go(`chat/${x.link.id}`)}>
+            <Avatar name={x.spec.full_name} />
+            <div class="grow">
+              <b>{x.spec.full_name}</b>
+              <div class="muted small">{x.spec.spec_mode === 'nutri' ? 'нутриціолог' : x.spec.spec_mode === 'trainer' ? 'тренер' : 'тренер і нутриціолог'}</div>
+            </div>
+            {x.unread > 0 && <em class="badge">{x.unread}</em>}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,413 @@
+-- Trenuno бета: база даних у Supabase.
+-- Як запустити: Supabase → SQL Editor → New query → вставити весь цей файл → Run.
+-- Файл можна запускати повторно: він нічого не видаляє і лише додає те, чого бракує.
+
+
+-- ===================== Таблиці =====================
+
+-- Профіль кожного користувача (фахівець або клієнт).
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  full_name text not null default '',
+  role text not null default 'client' check (role in ('specialist', 'client')),
+  -- режим фахівця: тренер + нутриціолог / тільки тренер / тільки нутриціолог
+  spec_mode text not null default 'both' check (spec_mode in ('both', 'trainer', 'nutri')),
+  created_at timestamptz not null default now()
+);
+
+-- Зв'язок «фахівець ↔ клієнт». У клієнта може бути кілька фахівців.
+create table if not exists public.links (
+  id uuid primary key default gen_random_uuid(),
+  specialist_id uuid not null references public.profiles (id) on delete cascade,
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (specialist_id, client_id)
+);
+create index if not exists links_client_idx on public.links (client_id);
+
+-- Запрошення: фахівець створює код, клієнт відкриває посилання trenuno.com/j/КОД.
+create table if not exists public.invites (
+  code text primary key,
+  specialist_id uuid not null references public.profiles (id) on delete cascade,
+  client_name text not null default '',
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '30 days',
+  used_by uuid references public.profiles (id) on delete set null,
+  used_at timestamptz
+);
+
+-- Чат фахівець ↔ клієнт (текст і фото).
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  link_id uuid not null references public.links (id) on delete cascade,
+  sender_id uuid not null references public.profiles (id) on delete cascade,
+  body text not null default '',
+  photo_path text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists messages_link_idx on public.messages (link_id, created_at);
+
+-- Програма тренувань або меню від фахівця для конкретного клієнта.
+create table if not exists public.plans (
+  id uuid primary key default gen_random_uuid(),
+  link_id uuid not null references public.links (id) on delete cascade,
+  kind text not null check (kind in ('workout', 'meal')),
+  title text not null default '',
+  data jsonb not null default '{}'::jsonb,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists plans_link_idx on public.plans (link_id);
+
+-- Відмітки клієнта «виконано» (вправа, день тренування, прийом їжі) за датою.
+create table if not exists public.checks (
+  id uuid primary key default gen_random_uuid(),
+  plan_id uuid not null references public.plans (id) on delete cascade,
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  day date not null default current_date,
+  item_key text not null,
+  created_at timestamptz not null default now(),
+  unique (plan_id, day, item_key)
+);
+
+-- Вага клієнта (можна з фото ваг).
+create table if not exists public.weights (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  day date not null default current_date,
+  kg numeric(5, 1) not null check (kg > 20 and kg < 400),
+  photo_path text,
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists weights_client_idx on public.weights (client_id, day);
+
+-- Фото тарілок (щоденник їжі) з коментарем фахівця.
+create table if not exists public.food_logs (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  meal text not null default '',
+  photo_path text,
+  note text not null default '',
+  comment text not null default '',
+  commented_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists food_logs_client_idx on public.food_logs (client_id, created_at);
+
+-- Підписки на сповіщення на телефоні (web push).
+create table if not exists public.push_subs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+
+-- Telegram: код для підключення бота і номер чату. Видно лише самому користувачу.
+create table if not exists public.tg_links (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  link_code text not null unique default left(replace(gen_random_uuid()::text, '-', ''), 24),
+  chat_id bigint,
+  connected_at timestamptz
+);
+
+-- Службові таблиці: доступні лише серверу (Cloudflare Worker), не застосунку.
+create table if not exists public.app_secrets (key text primary key, value text not null);
+create table if not exists public.login_codes (
+  code text primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  expires_at timestamptz not null
+);
+
+-- ===================== Допоміжні функції =====================
+
+-- Чи може поточний користувач бачити дані клієнта (це він сам або його фахівець).
+create or replace function public.can_see_client(cid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select auth.uid() = cid
+      or exists (select 1 from links where client_id = cid and specialist_id = auth.uid());
+$$;
+
+-- Чи є поточний користувач учасником зв'язку.
+create or replace function public.in_link(lid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from links where id = lid and auth.uid() in (specialist_id, client_id));
+$$;
+
+-- Чи є поточний користувач фахівцем у зв'язку.
+create or replace function public.is_link_specialist(lid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from links where id = lid and specialist_id = auth.uid());
+$$;
+
+-- Чи пов'язані двоє людей (щоб бачити ім'я одне одного).
+create or replace function public.linked_with(other uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from links
+    where (specialist_id = auth.uid() and client_id = other)
+       or (client_id = auth.uid() and specialist_id = other));
+$$;
+
+-- Новий користувач → профіль. Роль і ім'я приходять із реєстрації через сервер.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into profiles (id, full_name, role, spec_mode)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    case when new.raw_app_meta_data ->> 'role' = 'specialist' then 'specialist' else 'client' end,
+    case when new.raw_user_meta_data ->> 'spec_mode' in ('both', 'trainer', 'nutri')
+         then new.raw_user_meta_data ->> 'spec_mode' else 'both' end
+  )
+  on conflict (id) do nothing;
+  insert into tg_links (user_id) values (new.id) on conflict do nothing;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Роль (фахівець/клієнт) задає лише сервер через app_metadata; Supabase записує її одразу після створення.
+create or replace function public.sync_user_role() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update profiles
+     set role = case when new.raw_app_meta_data ->> 'role' = 'specialist' then 'specialist' else 'client' end
+   where id = new.id;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_role on auth.users;
+create trigger on_auth_user_role after update of raw_app_meta_data on auth.users
+  for each row when (old.raw_app_meta_data ->> 'role' is distinct from new.raw_app_meta_data ->> 'role')
+  execute function public.sync_user_role();
+
+-- Фахівець створює запрошення. Повертає код з 6 символів.
+create or replace function public.create_invite(p_client_name text default '') returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  c text;
+  rnd bytea;
+begin
+  if not exists (select 1 from profiles where id = auth.uid() and role = 'specialist') then
+    raise exception 'Лише фахівець може запрошувати клієнтів';
+  end if;
+  loop
+    c := '';
+    rnd := decode(replace(gen_random_uuid()::text, '-', ''), 'hex');
+    for i in 0..5 loop
+      c := c || substr(alphabet, 1 + (get_byte(rnd, i + 8) % length(alphabet)), 1);
+    end loop;
+    exit when not exists (select 1 from invites where code = c);
+  end loop;
+  insert into invites (code, specialist_id, client_name)
+  values (c, auth.uid(), left(coalesce(p_client_name, ''), 80));
+  return c;
+end $$;
+
+-- Клієнт приймає запрошення (вже увійшовши). Повертає id зв'язку.
+create or replace function public.accept_invite(p_code text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  inv invites;
+  lid uuid;
+begin
+  select * into inv from invites where code = upper(trim(p_code)) for update;
+  if inv.code is null or inv.expires_at < now() then
+    raise exception 'Код не знайдено або він застарів';
+  end if;
+  if inv.specialist_id = auth.uid() then
+    raise exception 'Це ваш власний код запрошення';
+  end if;
+  if inv.used_by is not null and inv.used_by <> auth.uid() then
+    raise exception 'Цей код уже використано. Попросіть у фахівця новий';
+  end if;
+  insert into links (specialist_id, client_id) values (inv.specialist_id, auth.uid())
+  on conflict (specialist_id, client_id) do update set specialist_id = excluded.specialist_id
+  returning id into lid;
+  update invites set used_by = auth.uid(), used_at = coalesce(used_at, now()) where code = inv.code;
+  update profiles set full_name = inv.client_name
+   where id = auth.uid() and full_name = '' and inv.client_name <> '';
+  return lid;
+end $$;
+
+-- Фахівець коментує фото тарілки клієнта.
+create or replace function public.comment_food(p_id uuid, p_comment text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update food_logs f set comment = left(coalesce(p_comment, ''), 1000), commented_by = auth.uid()
+   where f.id = p_id
+     and exists (select 1 from links l where l.client_id = f.client_id and l.specialist_id = auth.uid());
+  if not found then raise exception 'Немає доступу'; end if;
+end $$;
+
+-- Позначити повідомлення в чаті прочитаними.
+create or replace function public.mark_read(p_link uuid) returns void
+language sql security definer set search_path = public as $$
+  update messages set read_at = now()
+   where link_id = p_link and read_at is null and sender_id <> auth.uid() and in_link(p_link);
+$$;
+
+-- Оновлювати plans.updated_at автоматично.
+create or replace function public.touch_updated_at() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists plans_touch on public.plans;
+create trigger plans_touch before update on public.plans
+  for each row execute function public.touch_updated_at();
+
+-- ===================== Доступи (RLS) =====================
+
+alter table public.profiles enable row level security;
+alter table public.links enable row level security;
+alter table public.invites enable row level security;
+alter table public.messages enable row level security;
+alter table public.plans enable row level security;
+alter table public.checks enable row level security;
+alter table public.weights enable row level security;
+alter table public.food_logs enable row level security;
+alter table public.push_subs enable row level security;
+alter table public.tg_links enable row level security;
+alter table public.app_secrets enable row level security;
+alter table public.login_codes enable row level security;
+
+-- Застосунок не має прямого доступу до службових таблиць.
+revoke all on public.app_secrets, public.login_codes from anon, authenticated;
+revoke all on all tables in schema public from anon;
+
+-- Профіль: бачу себе і тих, з ким пов'язаний; міняти можу лише ім'я і режим.
+drop policy if exists profiles_select on public.profiles;
+create policy profiles_select on public.profiles for select to authenticated
+  using (id = auth.uid() or linked_with(id));
+drop policy if exists profiles_update on public.profiles;
+create policy profiles_update on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+revoke insert, update, delete on public.profiles from authenticated;
+grant select on public.profiles to authenticated;
+grant update (full_name, spec_mode) on public.profiles to authenticated;
+
+-- Зв'язки: бачать обидва; видалити може фахівець. Створюються лише через accept_invite.
+drop policy if exists links_select on public.links;
+create policy links_select on public.links for select to authenticated
+  using (auth.uid() in (specialist_id, client_id));
+drop policy if exists links_delete on public.links;
+create policy links_delete on public.links for delete to authenticated
+  using (specialist_id = auth.uid());
+revoke insert, update on public.links from authenticated;
+
+-- Запрошення: фахівець бачить і видаляє свої.
+drop policy if exists invites_select on public.invites;
+create policy invites_select on public.invites for select to authenticated
+  using (specialist_id = auth.uid());
+drop policy if exists invites_delete on public.invites;
+create policy invites_delete on public.invites for delete to authenticated
+  using (specialist_id = auth.uid() and used_by is null);
+revoke insert, update on public.invites from authenticated;
+
+-- Чат: учасники зв'язку читають і пишуть від свого імені.
+drop policy if exists messages_select on public.messages;
+create policy messages_select on public.messages for select to authenticated
+  using (in_link(link_id));
+drop policy if exists messages_insert on public.messages;
+create policy messages_insert on public.messages for insert to authenticated
+  with check (sender_id = auth.uid() and in_link(link_id));
+drop policy if exists messages_delete on public.messages;
+create policy messages_delete on public.messages for delete to authenticated
+  using (sender_id = auth.uid());
+revoke update on public.messages from authenticated;
+
+-- Програми й меню: фахівець зв'язку створює і змінює, клієнт читає.
+drop policy if exists plans_select on public.plans;
+create policy plans_select on public.plans for select to authenticated
+  using (in_link(link_id));
+drop policy if exists plans_write on public.plans;
+create policy plans_write on public.plans for all to authenticated
+  using (is_link_specialist(link_id)) with check (is_link_specialist(link_id));
+
+-- Відмітки: клієнт ставить і знімає свої, фахівець бачить.
+drop policy if exists checks_select on public.checks;
+create policy checks_select on public.checks for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists checks_insert on public.checks;
+create policy checks_insert on public.checks for insert to authenticated
+  with check (client_id = auth.uid()
+    and exists (select 1 from plans p join links l on l.id = p.link_id
+                where p.id = plan_id and l.client_id = auth.uid()));
+drop policy if exists checks_delete on public.checks;
+create policy checks_delete on public.checks for delete to authenticated
+  using (client_id = auth.uid());
+revoke update on public.checks from authenticated;
+
+-- Вага: клієнт веде свою, фахівці клієнта бачать.
+drop policy if exists weights_select on public.weights;
+create policy weights_select on public.weights for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists weights_write on public.weights;
+create policy weights_write on public.weights for all to authenticated
+  using (client_id = auth.uid()) with check (client_id = auth.uid());
+
+-- Фото тарілок: клієнт додає свої; фахівець коментує через comment_food().
+drop policy if exists food_select on public.food_logs;
+create policy food_select on public.food_logs for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists food_insert on public.food_logs;
+create policy food_insert on public.food_logs for insert to authenticated
+  with check (client_id = auth.uid() and comment = '' and commented_by is null);
+drop policy if exists food_update on public.food_logs;
+create policy food_update on public.food_logs for update to authenticated
+  using (client_id = auth.uid()) with check (client_id = auth.uid());
+drop policy if exists food_delete on public.food_logs;
+create policy food_delete on public.food_logs for delete to authenticated
+  using (client_id = auth.uid());
+revoke update on public.food_logs from authenticated;
+grant update (meal, note) on public.food_logs to authenticated;
+
+-- Push-підписки: лише свої.
+drop policy if exists push_own on public.push_subs;
+create policy push_own on public.push_subs for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Telegram: бачу лише свій код; відключити можу сам.
+drop policy if exists tg_select on public.tg_links;
+create policy tg_select on public.tg_links for select to authenticated
+  using (user_id = auth.uid());
+revoke insert, update, delete on public.tg_links from authenticated;
+
+grant execute on function public.create_invite(text), public.accept_invite(text),
+  public.comment_food(uuid, text), public.mark_read(uuid) to authenticated;
+revoke execute on function public.create_invite(text), public.accept_invite(text),
+  public.comment_food(uuid, text), public.mark_read(uuid) from anon, public;
+
+-- ===================== Фото (Storage) =====================
+-- Приватна папка «media». Шлях фото завжди починається з id клієнта: <client_id>/....
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('media', 'media', false, 8388608, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+drop policy if exists media_select on storage.objects;
+create policy media_select on storage.objects for select to authenticated
+  using (bucket_id = 'media' and public.can_see_client(((storage.foldername(name))[1])::uuid));
+drop policy if exists media_insert on storage.objects;
+create policy media_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'media' and public.can_see_client(((storage.foldername(name))[1])::uuid));
+drop policy if exists media_delete on storage.objects;
+create policy media_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'media' and owner_id = auth.uid()::text);
+
+-- ===================== Живий чат (Realtime) =====================
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and tablename = 'messages') then
+    alter publication supabase_realtime add table public.messages;
+  end if;
+end $$;
+
+-- Готово. Якщо бачите «Success. No rows returned», усе встановлено.

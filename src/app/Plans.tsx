@@ -1,0 +1,476 @@
+// Програми тренувань і меню: редактор фахівця (з імпортом з Word) і перегляд для клієнта з відмітками.
+import { useEffect, useState } from 'preact/hooks';
+import { errText, notify, sb, today, type Check, type Exercise, type MealData, type Plan, type WorkoutData } from './lib';
+import { DEMO_MEAL, DEMO_WORKOUT, fileToText, parseDiet, parseWorkout } from './parsers';
+import { Icon, Sheet, toast } from './ui';
+
+// ===================== Редактор фахівця =====================
+
+export function PlanEditor(props: { linkId: string; kind: 'workout' | 'meal'; plan?: Plan; onClose: () => void; onSaved: () => void }) {
+  const isW = props.kind === 'workout';
+  const [step, setStep] = useState<'source' | 'edit'>(props.plan ? 'edit' : 'source');
+  const [title, setTitle] = useState(props.plan?.title || '');
+  const [text, setText] = useState('');
+  const [w, setW] = useState<WorkoutData>((props.plan?.data as WorkoutData) || { days: [{ name: 'День 1', items: [] }] });
+  const [m, setM] = useState<MealData>(
+    (props.plan?.data as MealData) || { target: null, showKcal: true, meals: [{ name: 'Сніданок', items: [] }], tips: [] },
+  );
+  const [busy, setBusy] = useState(false);
+
+  function parse(src: string) {
+    if (isW) {
+      const d = parseWorkout(src);
+      if (!d.days.length) return toast('Не знайшли вправ. Перевірте текст або додайте вправи вручну.');
+      setW(d);
+    } else {
+      const d = parseDiet(src);
+      if (!d.meals.length) return toast('Не знайшли прийомів їжі. Перевірте текст або додайте вручну.');
+      setM(d);
+    }
+    setStep('edit');
+  }
+
+  async function onFile(f: File) {
+    try {
+      const t = await fileToText(f);
+      setText(t);
+      if (!title) setTitle(f.name.replace(/\.(docx?|txt)$/i, ''));
+      parse(t);
+    } catch (e) {
+      toast(errText(e));
+    }
+  }
+
+  async function save() {
+    setBusy(true);
+    try {
+      const data = isW
+        ? { days: w.days.map((d) => ({ ...d, items: d.items.filter((x) => x.name.trim()) })).filter((d) => d.items.length), note: w.note || '' }
+        : { ...m, meals: m.meals.map((x) => ({ ...x, items: x.items.filter((i) => i.name.trim()) })).filter((x) => x.items.length) };
+      const empty = isW ? !(data as WorkoutData).days.length : !(data as MealData).meals.length;
+      if (empty) throw new Error(isW ? 'Додайте хоча б одну вправу.' : 'Додайте хоча б один прийом їжі.');
+      const row = { link_id: props.linkId, kind: props.kind, title: title.trim() || (isW ? 'Програма тренувань' : 'Меню'), data, active: true };
+      if (props.plan) {
+        const { error } = await sb.from('plans').update(row).eq('id', props.plan.id);
+        if (error) throw error;
+        notify('plan', props.plan.id);
+      } else {
+        // Нова програма замінює попередню активну того ж типу (стара лишається в архіві).
+        await sb.from('plans').update({ active: false }).eq('link_id', props.linkId).eq('kind', props.kind).eq('active', true);
+        const { data: p, error } = await sb.from('plans').insert(row).select().single();
+        if (error) throw error;
+        notify('plan', p.id);
+      }
+      toast(isW ? 'Програму надіслано клієнту' : 'Меню надіслано клієнту');
+      props.onSaved();
+    } catch (e) {
+      toast(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title={props.plan ? 'Редагувати' : isW ? 'Нова програма тренувань' : 'Нове меню'} onClose={props.onClose}>
+      {step === 'source' ? (
+        <div class="form">
+          <p class="muted">Вставте текст програми або завантажте файл Word (.docx). Ми розкладемо його по {isW ? 'днях і вправах' : 'прийомах їжі'}, а ви перевірите.</p>
+          <label class="btn ghost wide">
+            <Icon n="file" /> Завантажити Word (.docx)
+            <input type="file" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden onChange={(e) => {
+              const f = (e.currentTarget as HTMLInputElement).files?.[0];
+              if (f) onFile(f);
+            }} />
+          </label>
+          <textarea rows={9} value={text} placeholder={isW ? DEMO_WORKOUT : DEMO_MEAL} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+          <div class="row">
+            <button class="btn" disabled={!text.trim()} onClick={() => parse(text)}>
+              Розібрати текст
+            </button>
+            <button class="btn ghost" onClick={() => setStep('edit')}>
+              Заповнити вручну
+            </button>
+          </div>
+          <button class="link small" onClick={() => setText(isW ? DEMO_WORKOUT : DEMO_MEAL)}>
+            Показати приклад
+          </button>
+        </div>
+      ) : (
+        <div class="form">
+          <label>
+            Назва
+            <input value={title} placeholder={isW ? 'Наприклад, Схуднення, тиждень 1–4' : 'Наприклад, Меню на тиждень'} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} />
+          </label>
+          {isW ? <WorkoutEdit w={w} setW={setW} /> : <MealEdit m={m} setM={setM} />}
+          <div class="row sticky-actions">
+            <button class="btn" disabled={busy} onClick={save}>
+              {busy ? 'Зберігаємо…' : props.plan ? 'Зберегти' : 'Надіслати клієнту'}
+            </button>
+            {!props.plan && (
+              <button class="btn ghost" onClick={() => setStep('source')}>
+                Назад
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+const blankEx = (): Exercise => ({ name: '', sets: '', reps: '', kg: '', rest: '', note: '' });
+
+function WorkoutEdit(props: { w: WorkoutData; setW: (w: WorkoutData) => void }) {
+  const { w, setW } = props;
+  const upd = (fn: (d: WorkoutData) => void) => {
+    const c = structuredClone(w);
+    fn(c);
+    setW(c);
+  };
+  return (
+    <div class="edit-list">
+      {w.days.map((d, di) => (
+        <div class="edit-block" key={di}>
+          <div class="row">
+            <input class="day-name" value={d.name} onInput={(e) => upd((c) => (c.days[di].name = (e.target as HTMLInputElement).value))} />
+            <button class="icon-btn" aria-label="Копіювати день" title="Копіювати день" onClick={() => upd((c) => c.days.splice(di + 1, 0, { ...structuredClone(d), name: `День ${c.days.length + 1}` }))}>
+              <Icon n="copy" size={18} />
+            </button>
+            {w.days.length > 1 && (
+              <button class="icon-btn" aria-label="Видалити день" onClick={() => confirm('Видалити цей день?') && upd((c) => c.days.splice(di, 1))}>
+                <Icon n="trash" size={18} />
+              </button>
+            )}
+          </div>
+          {d.items.map((x, xi) => (
+            <div class="ex-edit" key={xi}>
+              <input class="ex-name" placeholder="Вправа" value={x.name} onInput={(e) => upd((c) => (c.days[di].items[xi].name = (e.target as HTMLInputElement).value))} />
+              <div class="ex-nums">
+                {(
+                  [
+                    ['sets', 'Підходи'],
+                    ['reps', 'Повтори'],
+                    ['kg', 'Кг'],
+                    ['rest', 'Відпоч., с'],
+                  ] as const
+                ).map(([k, l]) => (
+                  <label>
+                    <span>{l}</span>
+                    <input inputMode={k === 'reps' ? 'text' : 'decimal'} value={x[k]} onInput={(e) => upd((c) => (c.days[di].items[xi][k] = (e.target as HTMLInputElement).value))} />
+                  </label>
+                ))}
+              </div>
+              <div class="row">
+                <input class="ex-note" placeholder="Підказка (необов'язково): техніка, посилання на відео" value={x.note} onInput={(e) => upd((c) => (c.days[di].items[xi].note = (e.target as HTMLInputElement).value))} />
+                <button class="icon-btn" aria-label="Видалити вправу" onClick={() => upd((c) => c.days[di].items.splice(xi, 1))}>
+                  <Icon n="trash" size={18} />
+                </button>
+              </div>
+            </div>
+          ))}
+          <button class="link" onClick={() => upd((c) => c.days[di].items.push(blankEx()))}>
+            + Вправа
+          </button>
+        </div>
+      ))}
+      <button class="btn ghost" onClick={() => upd((c) => c.days.push({ name: `День ${c.days.length + 1}`, items: [blankEx()] }))}>
+        + День
+      </button>
+      <label>
+        Загальна порада клієнту
+        <textarea rows={2} value={w.note || ''} placeholder="Наприклад, розминка 10 хв перед кожним тренуванням" onInput={(e) => upd((c) => (c.note = (e.target as HTMLTextAreaElement).value))} />
+      </label>
+    </div>
+  );
+}
+
+function MealEdit(props: { m: MealData; setM: (m: MealData) => void }) {
+  const { m, setM } = props;
+  const upd = (fn: (d: MealData) => void) => {
+    const c = structuredClone(m);
+    fn(c);
+    setM(c);
+  };
+  return (
+    <div class="edit-list">
+      <label class="check-row">
+        <input type="checkbox" checked={m.showKcal} onChange={(e) => upd((c) => (c.showKcal = (e.target as HTMLInputElement).checked))} />
+        Показувати клієнту калорії
+      </label>
+      {m.showKcal && (
+        <label>
+          Ціль на день, ккал
+          <input inputMode="numeric" value={m.target ?? ''} onInput={(e) => upd((c) => (c.target = Number((e.target as HTMLInputElement).value) || null))} />
+        </label>
+      )}
+      {m.meals.map((meal, mi) => (
+        <div class="edit-block" key={mi}>
+          <div class="row">
+            <input class="day-name" value={meal.name} onInput={(e) => upd((c) => (c.meals[mi].name = (e.target as HTMLInputElement).value))} />
+            <button class="icon-btn" aria-label="Видалити прийом їжі" onClick={() => confirm('Видалити цей прийом їжі?') && upd((c) => c.meals.splice(mi, 1))}>
+              <Icon n="trash" size={18} />
+            </button>
+          </div>
+          {meal.items.map((it, ii) => (
+            <div class="row meal-item-edit" key={ii}>
+              <input class="grow" placeholder="Продукт або страва" value={it.name} onInput={(e) => upd((c) => (c.meals[mi].items[ii].name = (e.target as HTMLInputElement).value))} />
+              <input class="qty" placeholder="Кількість" value={it.qty} onInput={(e) => upd((c) => (c.meals[mi].items[ii].qty = (e.target as HTMLInputElement).value))} />
+              {m.showKcal && (
+                <input class="kcal" inputMode="numeric" placeholder="ккал" value={it.kcal ?? ''} onInput={(e) => upd((c) => (c.meals[mi].items[ii].kcal = Number((e.target as HTMLInputElement).value) || null))} />
+              )}
+              <button class="icon-btn" aria-label="Видалити" onClick={() => upd((c) => c.meals[mi].items.splice(ii, 1))}>
+                <Icon n="x" size={18} />
+              </button>
+            </div>
+          ))}
+          <button class="link" onClick={() => upd((c) => c.meals[mi].items.push({ name: '', qty: '', kcal: null }))}>
+            + Продукт
+          </button>
+        </div>
+      ))}
+      <button class="btn ghost" onClick={() => upd((c) => c.meals.push({ name: 'Прийом їжі', items: [{ name: '', qty: '', kcal: null }] }))}>
+        + Прийом їжі
+      </button>
+      <label>
+        Поради (кожна з нового рядка)
+        <textarea rows={3} value={m.tips.join('\n')} placeholder="Пити 2 л води на день" onInput={(e) => upd((c) => (c.tips = (e.target as HTMLTextAreaElement).value.split('\n')))} />
+      </label>
+    </div>
+  );
+}
+
+// ===================== Перегляд програми і відмітки =====================
+
+export function useChecks(planId: string | undefined, day: string) {
+  const [checks, setChecks] = useState<Check[]>([]);
+  useEffect(() => {
+    if (!planId) return;
+    sb.from('checks')
+      .select('*')
+      .eq('plan_id', planId)
+      .gte('day', new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10))
+      .then(({ data }) => setChecks((data || []) as Check[]));
+  }, [planId, day]);
+  return [checks, setChecks] as const;
+}
+
+async function toggleCheck(plan: Plan, clientId: string, day: string, key: string, checks: Check[], setChecks: (c: Check[]) => void) {
+  const existing = checks.find((c) => c.day === day && c.item_key === key);
+  if (existing) {
+    setChecks(checks.filter((c) => c !== existing));
+    const { error } = await sb.from('checks').delete().eq('id', existing.id);
+    if (error) toast(errText(error));
+  } else {
+    const temp = { id: 'tmp' + Math.random(), plan_id: plan.id, client_id: clientId, day, item_key: key, created_at: new Date().toISOString() };
+    setChecks([...checks, temp]);
+    const { data, error } = await sb.from('checks').insert({ plan_id: plan.id, client_id: clientId, day, item_key: key }).select().single();
+    if (error) {
+      toast(errText(error));
+      setChecks(checks);
+    } else setChecks([...checks, data as Check]);
+  }
+}
+
+// Наступний день програми за кількістю завершених тренувань.
+export function nextDayIndex(plan: Plan, checks: Check[]): number {
+  const n = (plan.data as WorkoutData).days.length || 1;
+  const done = checks.filter((c) => c.item_key.endsWith(':done')).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const todayDone = done.find((c) => c.day === today());
+  if (todayDone) return Number(todayDone.item_key.slice(1).split(':')[0]) || 0;
+  if (!done.length) return 0;
+  return ((Number(done[0].item_key.slice(1).split(':')[0]) || 0) + 1) % n;
+}
+
+export function WorkoutView(props: { plan: Plan; clientId: string; editable: boolean }) {
+  const { plan } = props;
+  const data = plan.data as WorkoutData;
+  const day = today();
+  const [checks, setChecks] = useChecks(plan.id, day);
+  const [di, setDi] = useState<number | null>(null);
+  const cur = di ?? nextDayIndex(plan, checks);
+  const d = data.days[cur] || data.days[0];
+  const isDone = (k: string) => checks.some((c) => c.day === day && c.item_key === k);
+  const dayDone = isDone(`d${cur}:done`);
+
+  async function finish() {
+    if (dayDone) return;
+    await toggleCheck(plan, props.clientId, day, `d${cur}:done`, checks, setChecks);
+    notify('workout_done', plan.id);
+    toast('Супер! Тренування зараховано 💪');
+  }
+
+  // Історія для фахівця: які дні виконано за останні 2 тижні.
+  const history = checks
+    .filter((c) => c.item_key.endsWith(':done'))
+    .sort((a, b) => b.day.localeCompare(a.day))
+    .slice(0, 10);
+
+  return (
+    <div class="plan">
+      <div class="plan-hd">
+        <h2>{plan.title}</h2>
+        <span class="muted small">оновлено {new Date(plan.updated_at).toLocaleDateString('uk-UA')}</span>
+      </div>
+      {data.note && <p class="card tip">{data.note}</p>}
+      {data.days.length > 1 && (
+        <div class="chips">
+          {data.days.map((x, i) => (
+            <button class={'chip' + (i === cur ? ' on' : '')} onClick={() => setDi(i)}>
+              {x.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div class="ex-list">
+        {d.items.map((x, xi) => {
+          const k = `d${cur}:e${xi}`;
+          const on = isDone(k);
+          return (
+            <div class={'ex' + (on ? ' done' : '')}>
+              {props.editable ? (
+                <button class={'tick' + (on ? ' on' : '')} aria-label={on ? 'Зняти відмітку' : 'Виконано'} onClick={() => toggleCheck(plan, props.clientId, day, k, checks, setChecks)}>
+                  <Icon n="check" size={18} />
+                </button>
+              ) : (
+                <span class={'tick ro' + (on ? ' on' : '')}>
+                  <Icon n="check" size={18} />
+                </span>
+              )}
+              <div class="ex-body">
+                <b>{x.name}</b>
+                <div class="ex-meta">
+                  {x.sets && x.reps && (
+                    <span>
+                      {x.sets} × {x.reps}
+                    </span>
+                  )}
+                  {x.kg && <span>{x.kg} кг</span>}
+                  {x.rest && <span>відпочинок {Number(x.rest) >= 60 && Number(x.rest) % 60 === 0 ? `${Number(x.rest) / 60} хв` : `${x.rest} с`}</span>}
+                </div>
+                {x.note && <Linkify class="ex-note-view" text={x.note} />}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {props.editable ? (
+        <button class={'btn wide ' + (dayDone ? 'ghost' : 'coral')} disabled={dayDone} onClick={finish}>
+          {dayDone ? '✓ Тренування виконано' : 'Завершити тренування'}
+        </button>
+      ) : (
+        <div class="card">
+          <b>Виконані тренування</b>
+          {history.length ? (
+            <ul class="plain">
+              {history.map((c) => (
+                <li>
+                  {new Date(c.day + 'T12:00').toLocaleDateString('uk-UA', { weekday: 'short', day: 'numeric', month: 'short' })}:{' '}
+                  {data.days[Number(c.item_key.slice(1).split(':')[0])]?.name || 'день'}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="muted small">Поки жодного. Клієнт відмічає вправи й тисне «Завершити тренування».</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MealView(props: { plan: Plan; clientId: string; editable: boolean }) {
+  const { plan } = props;
+  const data = plan.data as MealData;
+  const day = today();
+  const [checks, setChecks] = useChecks(plan.id, day);
+  const isDone = (k: string) => checks.some((c) => c.day === day && c.item_key === k);
+  const total = data.meals.reduce((s, m) => s + m.items.reduce((a, i) => a + (i.kcal || 0), 0), 0);
+  const eaten = data.meals.reduce((s, m, mi) => s + (isDone(`m${mi}`) ? m.items.reduce((a, i) => a + (i.kcal || 0), 0) : 0), 0);
+  const doneToday = data.meals.filter((_, mi) => isDone(`m${mi}`)).length;
+
+  return (
+    <div class="plan">
+      <div class="plan-hd">
+        <h2>{plan.title}</h2>
+        <span class="muted small">оновлено {new Date(plan.updated_at).toLocaleDateString('uk-UA')}</span>
+      </div>
+      {data.showKcal && total > 0 && (
+        <div class="kcal-bar">
+          <div>
+            <b>
+              {eaten} / {data.target || total}
+            </b>{' '}
+            ккал сьогодні
+          </div>
+          <div class="bar">
+            <i style={{ width: `${Math.min(100, (eaten / (data.target || total)) * 100)}%` }} />
+          </div>
+        </div>
+      )}
+      {!props.editable && (
+        <p class="muted small">
+          Сьогодні клієнт відмітив {doneToday} з {data.meals.length} прийомів їжі.
+        </p>
+      )}
+      {data.meals.map((meal, mi) => {
+        const on = isDone(`m${mi}`);
+        const kc = meal.items.reduce((a, i) => a + (i.kcal || 0), 0);
+        return (
+          <div class={'meal' + (on ? ' done' : '')}>
+            <div class="meal-hd">
+              <b>{meal.name}</b>
+              {data.showKcal && kc > 0 && <span class="muted small">{kc} ккал</span>}
+              {props.editable ? (
+                <button class={'tick' + (on ? ' on' : '')} aria-label={on ? 'Зняти відмітку' : 'З\'їдено'} onClick={() => toggleCheck(plan, props.clientId, day, `m${mi}`, checks, setChecks)}>
+                  <Icon n="check" size={18} />
+                </button>
+              ) : (
+                <span class={'tick ro' + (on ? ' on' : '')}>
+                  <Icon n="check" size={18} />
+                </span>
+              )}
+            </div>
+            <ul class="plain">
+              {meal.items.map((i) => (
+                <li>
+                  {i.name}
+                  {i.qty && <span class="muted"> · {i.qty}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      {data.tips.filter((t) => t.trim()).length > 0 && (
+        <div class="card tip">
+          <b>Поради</b>
+          <ul class="plain">
+            {data.tips
+              .filter((t) => t.trim())
+              .map((t) => (
+                <li>{t}</li>
+              ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Текст, де посилання стають клікабельними (наприклад, відео техніки).
+function Linkify(props: { text: string; class?: string }) {
+  const parts = props.text.split(/(https?:\/\/\S+)/g);
+  return (
+    <div class={props.class}>
+      {parts.map((p) =>
+        /^https?:\/\//.test(p) ? (
+          <a href={p} target="_blank" rel="noopener">
+            {/youtu/.test(p) ? '▶ відео' : 'посилання'}
+          </a>
+        ) : (
+          p
+        ),
+      )}
+    </div>
+  );
+}

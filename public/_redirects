@@ -5,3 +5,6 @@
 /demo-nutri/ /demo/?mode=nutri 302
 /foto /kalorii-po-foto/ 302
 /foto/ /kalorii-po-foto/ 302
+# Запрошення клієнта в бету: trenuno.com/j/КОД
+/j/:code /app/?join=:code 302
+/j/:code/ /app/?join=:code 302

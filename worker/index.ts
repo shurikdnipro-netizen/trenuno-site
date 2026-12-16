@@ -5,8 +5,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { UKR_DISHES } from './ukr-dishes';
+import { handleApp, type AppEnv } from './app';
 
-interface Env {
+interface Env extends Omit<AppEnv, 'LIMITER'> {
   ASSETS: Fetcher;
   LIMITER: DurableObjectNamespace<Limiter>;
   ANTHROPIC_API_KEY?: string;
@@ -213,9 +214,12 @@ async function photoKcal(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/api/photo-kcal') return photoKcal(request, env);
+    if (url.pathname.startsWith('/api/app/') || url.pathname.startsWith('/api/telegram')) {
+      return handleApp(request, env as unknown as AppEnv, ctx, url.pathname);
+    }
     if (url.pathname.startsWith('/api/')) return json({ error: 'Не знайдено.' }, 404);
     return env.ASSETS.fetch(request);
   },

@@ -1,0 +1,32 @@
+---
+// Бета застосунку Trenuno (PWA): кабінет фахівця і застосунок клієнта на одній адресі.
+// Увесь інтерфейс — у src/app/ (Preact). Сервер — worker/app.ts, база — supabase/beta.sql.
+import '../../app/app.css';
+---
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Trenuno</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="Trenuno: тренування, харчування і чат з вашим тренером чи нутриціологом." />
+    <link rel="manifest" href="/app/manifest.webmanifest" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Trenuno" />
+    <link rel="apple-touch-icon" href="/app/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      import '../../app/main.tsx';
+    </script>
+  </body>
+</html>
