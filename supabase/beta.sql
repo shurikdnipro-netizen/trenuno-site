@@ -277,6 +277,18 @@ alter table public.tg_links enable row level security;
 alter table public.app_secrets enable row level security;
 alter table public.login_codes enable row level security;
 
+-- Явні права доступу (у нових проєктах Supabase їх більше не дає автоматично).
+-- Самі дані захищені правилами RLS нижче; тут лише відкриваємо таблиці для API.
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+grant select, insert, update, delete on public.profiles, public.links, public.invites, public.messages,
+  public.plans, public.checks, public.weights, public.food_logs, public.push_subs, public.tg_links
+  to authenticated;
+grant execute on function public.can_see_client(uuid), public.in_link(uuid), public.is_link_specialist(uuid),
+  public.linked_with(uuid) to authenticated;
+
 -- Застосунок не має прямого доступу до службових таблиць.
 revoke all on public.app_secrets, public.login_codes from anon, authenticated;
 revoke all on all tables in schema public from anon;
