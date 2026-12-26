@@ -228,3 +228,23 @@ export function LangSwitch(props: { class?: string }) {
     </div>
   );
 }
+
+export function privacyUrl(): string {
+  return lang === 'ru' ? '/ru/konfidencialnost/' : '/pryvatnist/';
+}
+
+// Згода з політикою приватності (під час реєстрації фахівця і першого входу клієнта).
+export function Consent(props: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label class="consent">
+      <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange((e.target as HTMLInputElement).checked)} required />
+      <span>
+        {t("Погоджуюся з")}{' '}
+        <a href={privacyUrl()} target="_blank" rel="noopener">
+          {t("Політикою приватності")}
+        </a>{' '}
+        {t("і обробкою моїх даних (фото, вага) для супроводу фахівцем.")}
+      </span>
+    </label>
+  );
+}

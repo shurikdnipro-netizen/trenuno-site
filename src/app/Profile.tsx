@@ -1,9 +1,9 @@
 // Профіль: ім'я, режим фахівця, сповіщення (телефон і Telegram), вхід на іншому телефоні, вихід.
 import { useEffect, useState } from 'preact/hooks';
 import { acceptInvite } from './Auth';
-import { api, config, disablePushHere, enablePush, errText, isIOS, isStandalone, pushState, sb, type Profile as P } from './lib';
-import { Icon, LangSwitch, toast } from './ui';
-import { t } from './i18n';
+import { api, config, disablePushHere, enablePush, errText, isIOS, isStandalone, pushState, sb, uploadPhoto, type Profile as P } from './lib';
+import { Icon, LangSwitch, PhotoPick, privacyUrl, Sheet, toast } from './ui';
+import { lang, t } from './i18n';
 
 export function Profile(props: { me: P; onChanged: () => void }) {
   const { me } = props;
@@ -85,6 +85,8 @@ export function Profile(props: { me: P; onChanged: () => void }) {
 
       <OtherDevice />
 
+      <HelpCard me={me} />
+
       <button
         class="btn ghost wide"
         onClick={async () => {
@@ -97,7 +99,12 @@ export function Profile(props: { me: P; onChanged: () => void }) {
       >
         {t("Вийти")}
       </button>
-      <p class="muted small center">{t("Trenuno бета · питання й ідеї: hello@trenuno.com")}</p>
+      <p class="muted small center">
+        {t("Trenuno бета · питання й ідеї: hello@trenuno.com")} ·{' '}
+        <a href={privacyUrl()} target="_blank" rel="noopener">
+          {t("Політика приватності")}
+        </a>
+      </p>
     </div>
   );
 }
@@ -221,5 +228,84 @@ function OtherDevice() {
         </button>
       )}
     </div>
+  );
+}
+
+// «Потрібна допомога»: лист команді Trenuno з описом і скриншотом (через FormSubmit, як форми сайту).
+const HELP_ENDPOINT = 'https://formsubmit.co/ajax/trenuno.team@gmail.com';
+
+function HelpCard(props: { me: P }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="card">
+      <b>{t("Потрібна допомога?")}</b>
+      <p class="muted small">{t("Щось не виходить або незрозуміло? Опишіть і додайте скриншот, ми відповімо.")}</p>
+      <button class="btn ghost" onClick={() => setOpen(true)}>
+        {t("Написати нам")}
+      </button>
+      {open && <HelpSheet me={props.me} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function HelpSheet(props: { me: P; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const [contact, setContact] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    if (!text.trim()) return toast(t("Опишіть, що сталося."));
+    setBusy(true);
+    try {
+      let shot = '';
+      if (file) {
+        const path = await uploadPhoto(props.me.id, 'support', file);
+        const { data } = await sb.storage.from('media').createSignedUrl(path, 60 * 60 * 24 * 30);
+        shot = data?.signedUrl || path;
+      }
+      const res = await fetch(HELP_ENDPOINT, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          _subject: `Trenuno: потрібна допомога (${props.me.role === 'specialist' ? 'фахівець' : 'клієнт'})`,
+          _template: 'table',
+          _captcha: 'false',
+          Імʼя: props.me.full_name,
+          Роль: props.me.role,
+          'ID користувача': props.me.id,
+          Контакт: contact.trim() || '—',
+          Повідомлення: text.trim(),
+          Скриншот: shot || '—',
+          Мова: lang,
+          Пристрій: navigator.userAgent,
+        }),
+      });
+      if (!res.ok) throw new Error(t("Не вдалося надіслати. Напишіть нам на hello@trenuno.com."));
+      toast(t("Надіслано! Ми відповімо якнайшвидше."));
+      props.onClose();
+    } catch (e) {
+      toast(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet title={t("Потрібна допомога")} onClose={props.onClose}>
+      <div class="form">
+        <label>
+          {t("Що сталося?")}
+          <textarea rows={4} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} placeholder={t("Наприклад: не можу додати фото тарілки, з'являється помилка…")} autoFocus />
+        </label>
+        <label>
+          {t("Як з вами зв'язатися (Telegram, Viber чи email)")}
+          <input value={contact} onInput={(e) => setContact((e.target as HTMLInputElement).value)} placeholder={t("Необов'язково")} />
+        </label>
+        <PhotoPick class="btn ghost wide" label={file ? t("✓ Скриншот додано") : t("Додати скриншот (необов'язково)")} onPick={setFile} />
+        <p class="muted small">{t("Текст і скриншот отримає лише команда Trenuno.")}</p>
+        <button class="btn" disabled={busy} onClick={send}>
+          {busy ? t("Надсилаємо…") : t("Надіслати")}
+        </button>
+      </div>
+    </Sheet>
   );
 }

@@ -1,7 +1,7 @@
 // Вхід: клієнт за кодом від фахівця (без пароля), фахівець за email і паролем.
 import { useState } from 'preact/hooks';
 import { api, errText, isIOS, isStandalone, sb } from './lib';
-import { Icon, LangSwitch } from './ui';
+import { Consent, Icon, LangSwitch } from './ui';
 import { t } from './i18n';
 
 // Вхід за одноразовим ключем, який видав сервер (без листа на пошту).
@@ -79,6 +79,7 @@ function CodeForm(props: { joinCode: string | null; onDone: () => void }) {
   const [needName, setNeedName] = useState(Boolean(props.joinCode));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [agree, setAgree] = useState(false);
   const clean = code.toUpperCase().replace(/[\s-]/g, '');
   const isLogin = /^\d{8}$/.test(clean);
 
@@ -93,9 +94,13 @@ function CodeForm(props: { joinCode: string | null; onDone: () => void }) {
       setErr(t("Вкажіть, як вас звати."));
       return;
     }
+    if (!isLogin && !agree) {
+      setErr(t("Позначте згоду з Політикою приватності."));
+      return;
+    }
     setBusy(true);
     try {
-      const r = await api<{ kind: string; token?: string; code?: string }>('code', { code: clean, name: name.trim() });
+      const r = await api<{ kind: string; token?: string; code?: string }>('code', { code: clean, name: name.trim(), privacy: agree });
       if (r.token) await signInWithToken(r.token);
       if (r.kind === 'invite') {
         await acceptInvite(clean);
@@ -143,6 +148,7 @@ function CodeForm(props: { joinCode: string | null; onDone: () => void }) {
           />
         </label>
       )}
+      {needName && !isLogin && <Consent checked={agree} onChange={setAgree} />}
       {err && <p class="err">{err}</p>}
       <button class="btn" disabled={busy}>
         {busy ? t("Заходимо…") : isLogin ? t("Увійти") : needName ? t("Приєднатися") : t("Далі")}
@@ -189,6 +195,7 @@ function LoginForm(props: { onDone: () => void }) {
 
 function RegisterForm(props: { onDone: () => void }) {
   const [f, setF] = useState({ name: '', email: '', password: '', mode: 'both' });
+  const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const set = (k: string) => (e: Event) => setF({ ...f, [k]: (e.target as HTMLInputElement).value });
@@ -197,7 +204,8 @@ function RegisterForm(props: { onDone: () => void }) {
     setBusy(true);
     setErr('');
     try {
-      await api('register', f);
+      if (!agree) throw new Error(t("Позначте згоду з Політикою приватності."));
+      await api('register', { ...f, privacy: agree });
       const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
       if (error) throw error;
       props.onDone();
@@ -231,6 +239,7 @@ function RegisterForm(props: { onDone: () => void }) {
         {t("Пароль (від 8 символів)")}
         <input type="password" value={f.password} onInput={set('password')} autocomplete="new-password" minLength={8} required />
       </label>
+      <Consent checked={agree} onChange={setAgree} />
       {err && <p class="err">{err}</p>}
       <button class="btn" disabled={busy}>
         {busy ? t("Створюємо…") : t("Зареєструватися")}

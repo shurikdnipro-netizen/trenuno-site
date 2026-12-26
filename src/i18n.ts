@@ -7,6 +7,7 @@ export const ALTERNATES: Partial<Record<Lang, string>>[] = [
   { uk: '/', ru: '/ru/', en: '/en/' },
   { uk: '/dlia-treneriv/', ru: '/ru/dlya-trenerov/', en: '/en/for-coaches/' },
   { uk: '/pidbir-trenera/', ru: '/ru/podbor-trenera/' },
+  { uk: '/pryvatnist/', ru: '/ru/konfidencialnost/' },
   { uk: '/kalkuliator-kalorii/', ru: '/ru/kalkulyator-kalorij/', en: '/en/calorie-calculator/' },
   { uk: '/statti/', ru: '/ru/stati/', en: '/en/blog/' },
   { uk: '/statti/yak-vesty-klientiv-onlain/', ru: '/ru/stati/kak-vesti-klientov-onlajn/', en: '/en/blog/how-to-coach-clients-online/' },
