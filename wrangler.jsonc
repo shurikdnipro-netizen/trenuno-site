@@ -21,5 +21,7 @@
     "DAILY_PER_VISITOR": "3",
     "DAILY_TOTAL": "50"
   },
+  // Раз на день будимо базу Supabase, щоб безкоштовний проєкт не призупинявся.
+  "triggers": { "crons": ["17 6 * * *"] },
   "observability": { "enabled": true }
 }
