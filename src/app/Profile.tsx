@@ -1,8 +1,9 @@
 // Профіль: ім'я, режим фахівця, сповіщення (телефон і Telegram), вхід на іншому телефоні, вихід.
 import { useEffect, useState } from 'preact/hooks';
 import { acceptInvite } from './Auth';
-import { api, config, disablePushHere, enablePush, errText, isIOS, isStandalone, pushState, sb, type Profile as P } from './lib';
-import { Icon, toast } from './ui';
+import { api, config, disablePushHere, enablePush, errText, isIOS, isStandalone, pushState, sb, uploadPhoto, type Profile as P } from './lib';
+import { Icon, LangSwitch, PhotoPick, privacyUrl, Sheet, toast } from './ui';
+import { lang, t } from './i18n';
 
 export function Profile(props: { me: P; onChanged: () => void }) {
   const { me } = props;
@@ -10,15 +11,19 @@ export function Profile(props: { me: P; onChanged: () => void }) {
   const [code, setCode] = useState('');
   return (
     <div class="page">
-      <h1>Профіль</h1>
+      <h1>{t("Профіль")}</h1>
       <div class="card form">
         <label>
-          Ім'я
+          {t("Ім'я")}
           <input value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
         </label>
+        <div class="row between">
+          <span>{t("Мова застосунку")}</span>
+          <LangSwitch />
+        </div>
         {me.role === 'specialist' && (
           <label>
-            Хто я
+            {t("Хто я")}
             <select
               value={me.spec_mode}
               onChange={async (e) => {
@@ -27,9 +32,9 @@ export function Profile(props: { me: P; onChanged: () => void }) {
                 else props.onChanged();
               }}
             >
-              <option value="both">Тренер і нутриціолог</option>
-              <option value="trainer">Тренер</option>
-              <option value="nutri">Нутриціолог</option>
+              <option value="both">{t("Тренер і нутриціолог")}</option>
+              <option value="trainer">{t("Тренер")}</option>
+              <option value="nutri">{t("Нутриціолог")}</option>
             </select>
           </label>
         )}
@@ -40,12 +45,12 @@ export function Profile(props: { me: P; onChanged: () => void }) {
               const { error } = await sb.from('profiles').update({ full_name: name.trim() }).eq('id', me.id);
               if (error) toast(errText(error));
               else {
-                toast('Збережено');
+                toast(t("Збережено"));
                 props.onChanged();
               }
             }}
           >
-            Зберегти ім'я
+            {t("Зберегти ім'я")}
           </button>
         )}
       </div>
@@ -54,17 +59,17 @@ export function Profile(props: { me: P; onChanged: () => void }) {
 
       {me.role === 'client' && (
         <div class="card form">
-          <b>Додати ще одного фахівця</b>
-          <p class="muted small">Наприклад, у вас є тренер і окремо нутриціолог. Введіть код запрошення від нього.</p>
+          <b>{t("Додати ще одного фахівця")}</b>
+          <p class="muted small">{t("Наприклад, у вас є тренер і окремо нутриціолог. Введіть код запрошення від нього.")}</p>
           <div class="row">
-            <input class="grow" value={code} placeholder="Код з 6 символів" onInput={(e) => setCode((e.target as HTMLInputElement).value)} />
+            <input class="grow" value={code} placeholder={t("Код з 6 символів")} onInput={(e) => setCode((e.target as HTMLInputElement).value)} />
             <button
               class="btn"
               disabled={code.trim().length < 6}
               onClick={async () => {
                 try {
                   await acceptInvite(code.trim());
-                  toast('Фахівця додано');
+                  toast(t("Фахівця додано"));
                   setCode('');
                   props.onChanged();
                 } catch (e) {
@@ -72,7 +77,7 @@ export function Profile(props: { me: P; onChanged: () => void }) {
                 }
               }}
             >
-              Додати
+              {t("Додати")}
             </button>
           </div>
         </div>
@@ -80,19 +85,26 @@ export function Profile(props: { me: P; onChanged: () => void }) {
 
       <OtherDevice />
 
+      <HelpCard me={me} />
+
       <button
         class="btn ghost wide"
         onClick={async () => {
-          if (!confirm(me.role === 'client' ? 'Вийти? Щоб увійти знову, знадобиться код входу (див. вище).' : 'Вийти з акаунта?')) return;
+          if (!confirm(me.role === 'client' ? t("Вийти? Щоб увійти знову, знадобиться код входу (див. вище).") : t("Вийти з акаунта?"))) return;
           await disablePushHere().catch(() => {});
           await sb.auth.signOut();
           location.hash = '';
           location.reload();
         }}
       >
-        Вийти
+        {t("Вийти")}
       </button>
-      <p class="muted small center">Trenuno бета · питання й ідеї: hello@trenuno.com</p>
+      <p class="muted small center">
+        {t("Trenuno бета · питання й ідеї: hello@trenuno.com")} ·{' '}
+        <a href={privacyUrl()} target="_blank" rel="noopener">
+          {t("Політика приватності")}
+        </a>
+      </p>
     </div>
   );
 }
@@ -118,47 +130,47 @@ function Notifications(props: { me: P }) {
   return (
     <div class="card form">
       <b>
-        <Icon n="bell" size={18} /> Сповіщення
+        <Icon n="bell" size={18} /> {t("Сповіщення")}
       </b>
       <div class="row between">
-        <span>На цьому телефоні</span>
+        <span>{t("На цьому телефоні")}</span>
         {push === 'on' ? (
-          <span class="ok">✓ увімкнено</span>
+          <span class="ok">{t("✓ увімкнено")}</span>
         ) : push === 'denied' ? (
-          <span class="muted small">заборонено в налаштуваннях</span>
+          <span class="muted small">{t("заборонено в налаштуваннях")}</span>
         ) : push === 'unsupported' || needInstall ? (
-          <span class="muted small">{needInstall ? 'спершу додайте на екран Додому' : 'не підтримується'}</span>
+          <span class="muted small">{needInstall ? t("спершу додайте на екран Додому") : t("не підтримується")}</span>
         ) : (
           <button
             class="btn small"
             onClick={async () => {
               try {
                 await enablePush(props.me.id);
-                toast('Сповіщення увімкнено');
+                toast(t("Сповіщення увімкнено"));
               } catch (e) {
                 toast(errText(e));
               }
               refresh();
             }}
           >
-            Увімкнути
+            {t("Увімкнути")}
           </button>
         )}
       </div>
       {needInstall && <InstallHint compact />}
       {config.bot && tg && (
         <div class="row between">
-          <span>У Telegram</span>
+          <span>{t("У Telegram")}</span>
           {tg.chat_id ? (
-            <span class="ok">✓ підключено</span>
+            <span class="ok">{t("✓ підключено")}</span>
           ) : (
             <a class="btn small ghost" href={`https://t.me/${config.bot}?start=${tg.link_code}`} target="_blank" rel="noopener">
-              Підключити
+              {t("Підключити")}
             </a>
           )}
         </div>
       )}
-      {config.bot && <p class="muted small">Telegram дублює сповіщення, щоб ви точно нічого не пропустили. Відповідати можна тут, у застосунку.</p>}
+      {config.bot && <p class="muted small">{t("Telegram дублює сповіщення, щоб ви точно нічого не пропустили. Відповідати можна тут, у застосунку.")}</p>}
     </div>
   );
 }
@@ -168,20 +180,20 @@ export function InstallHint(props: { compact?: boolean }) {
   if (isIOS())
     return (
       <div class={props.compact ? 'small' : 'card tip'}>
-        {!props.compact && <b>Встановіть Trenuno на телефон</b>}
+        {!props.compact && <b>{t("Встановіть Trenuno на телефон")}</b>}
         <ol class="steps">
           <li>
-            Натисніть «Поділитися» <Icon n="share" size={16} /> внизу Safari.
+            {t("Натисніть «Поділитися»")} <Icon n="share" size={16} /> {t("внизу Safari.")}
           </li>
-          <li>Оберіть «На екран Додому» і «Додати».</li>
-          <li>Відкрийте Trenuno з іконки. Щоб увійти там, візьміть код у Профіль → «Увійти на іншому телефоні».</li>
+          <li>{t("Оберіть «На екран Додому» і «Додати».")}</li>
+          <li>{t("Відкрийте Trenuno з іконки. Щоб увійти там, візьміть код у Профіль → «Увійти на іншому телефоні».")}</li>
         </ol>
       </div>
     );
   return props.compact ? null : (
     <div class="card tip">
-      <b>Встановіть Trenuno на телефон</b>
-      <p class="small">У меню браузера ⋮ оберіть «Додати на головний екран» або «Встановити застосунок». Тоді Trenuno відкриватиметься з іконки, як звичайний застосунок.</p>
+      <b>{t("Встановіть Trenuno на телефон")}</b>
+      <p class="small">{t("У меню браузера ⋮ оберіть «Додати на головний екран» або «Встановити застосунок». Тоді Trenuno відкриватиметься з іконки, як звичайний застосунок.")}</p>
     </div>
   );
 }
@@ -191,8 +203,8 @@ function OtherDevice() {
   const [busy, setBusy] = useState(false);
   return (
     <div class="card form">
-      <b>Увійти на іншому телефоні чи комп'ютері</b>
-      <p class="muted small">Отримайте код і введіть його на іншому пристрої в полі «Код». Код діє 24 години й один раз.</p>
+      <b>{t("Увійти на іншому телефоні чи комп'ютері")}</b>
+      <p class="muted small">{t("Отримайте код і введіть його на іншому пристрої в полі «Код». Код діє 24 години й один раз.")}</p>
       {c ? (
         <div class="login-code">
           {c.code.slice(0, 4)} {c.code.slice(4)}
@@ -212,9 +224,88 @@ function OtherDevice() {
             }
           }}
         >
-          Отримати код входу
+          {t("Отримати код входу")}
         </button>
       )}
     </div>
+  );
+}
+
+// «Потрібна допомога»: лист команді Trenuno з описом і скриншотом (через FormSubmit, як форми сайту).
+const HELP_ENDPOINT = 'https://formsubmit.co/ajax/trenuno.team@gmail.com';
+
+function HelpCard(props: { me: P }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="card">
+      <b>{t("Потрібна допомога?")}</b>
+      <p class="muted small">{t("Щось не виходить або незрозуміло? Опишіть і додайте скриншот, ми відповімо.")}</p>
+      <button class="btn ghost" onClick={() => setOpen(true)}>
+        {t("Написати нам")}
+      </button>
+      {open && <HelpSheet me={props.me} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function HelpSheet(props: { me: P; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const [contact, setContact] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    if (!text.trim()) return toast(t("Опишіть, що сталося."));
+    setBusy(true);
+    try {
+      let shot = '';
+      if (file) {
+        const path = await uploadPhoto(props.me.id, 'support', file);
+        const { data } = await sb.storage.from('media').createSignedUrl(path, 60 * 60 * 24 * 30);
+        shot = data?.signedUrl || path;
+      }
+      const res = await fetch(HELP_ENDPOINT, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          _subject: `Trenuno: потрібна допомога (${props.me.role === 'specialist' ? 'фахівець' : 'клієнт'})`,
+          _template: 'table',
+          _captcha: 'false',
+          Імʼя: props.me.full_name,
+          Роль: props.me.role,
+          'ID користувача': props.me.id,
+          Контакт: contact.trim() || '—',
+          Повідомлення: text.trim(),
+          Скриншот: shot || '—',
+          Мова: lang,
+          Пристрій: navigator.userAgent,
+        }),
+      });
+      if (!res.ok) throw new Error(t("Не вдалося надіслати. Напишіть нам на hello@trenuno.com."));
+      toast(t("Надіслано! Ми відповімо якнайшвидше."));
+      props.onClose();
+    } catch (e) {
+      toast(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet title={t("Потрібна допомога")} onClose={props.onClose}>
+      <div class="form">
+        <label>
+          {t("Що сталося?")}
+          <textarea rows={4} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} placeholder={t("Наприклад: не можу додати фото тарілки, з'являється помилка…")} autoFocus />
+        </label>
+        <label>
+          {t("Як з вами зв'язатися (Telegram, Viber чи email)")}
+          <input value={contact} onInput={(e) => setContact((e.target as HTMLInputElement).value)} placeholder={t("Необов'язково")} />
+        </label>
+        <PhotoPick class="btn ghost wide" label={file ? t("✓ Скриншот додано") : t("Додати скриншот (необов'язково)")} onPick={setFile} />
+        <p class="muted small">{t("Текст і скриншот отримає лише команда Trenuno.")}</p>
+        <button class="btn" disabled={busy} onClick={send}>
+          {busy ? t("Надсилаємо…") : t("Надіслати")}
+        </button>
+      </div>
+    </Sheet>
   );
 }

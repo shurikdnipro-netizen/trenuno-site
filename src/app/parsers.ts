@@ -1,6 +1,7 @@
 // Перетворення тексту (або Word-файлу) фахівця на програму тренувань чи меню.
 // Без AI: прості правила, як у демо. Фахівець потім виправляє результат у редакторі.
 import type { Exercise, MealData, WorkoutData } from './lib';
+import { lang, t } from './i18n';
 
 // Продукт: [частина назви, ккал/100 г, білки, жири, вуглеводи, грамів в 1 шт]
 const FOOD: [string, number, number, number, number, number?][] = [
@@ -25,6 +26,7 @@ const FOOD: [string, number, number, number, number, number?][] = [
   ['телятин', 172, 19, 11, 0], ['ялович', 187, 19, 12, 0], ['говядин', 187, 19, 12, 0], ['свинин', 242, 27, 14, 0],
   ['квасол', 333, 21, 2, 60], ['фасол', 333, 21, 2, 60], ['перец', 27, 1, 0.3, 6, 150], ['перець', 27, 1, 0.3, 6, 150],
   ['шпинат', 23, 2.9, 0.4, 3.6], ['ківі', 61, 1.1, 0.5, 15, 75], ['киви', 61, 1.1, 0.5, 15, 75],
+  ['сёмг', 208, 20, 13, 0], ['семг', 208, 20, 13, 0], ['сельд', 217, 18, 16, 0], ['оселед', 217, 18, 16, 0],
 ];
 
 // Прийоми їжі: [початок рядка, назва]. Довші варіанти стоять першими.
@@ -45,7 +47,7 @@ export function parseDiet(txt: string): MealData {
     const low = l.toLowerCase();
     const mh = MEALS.find(([k]) => low.startsWith(k));
     if (mh) {
-      cur = { name: mh[1], items: [] };
+      cur = { name: t(mh[1]), items: [] };
       out.meals.push(cur);
       l = l.slice(mh[0].length).replace(/^[\s:\-–—.()0-9]+/, '').trim();
       if (!l) continue;
@@ -92,7 +94,7 @@ export function parseDiet(txt: string): MealData {
   out.meals = out.meals.filter((m) => m.items.length);
   // Якщо прийомів їжі не знайшли, весь текст стає одним блоком, щоб нічого не загубилось.
   if (!out.meals.length && out.tips.length) {
-    out.meals = [{ name: 'Меню', items: out.tips.map((t) => ({ name: t, qty: '', kcal: null })) }];
+    out.meals = [{ name: t('Меню'), items: out.tips.map((x) => ({ name: x, qty: '', kcal: null })) }];
     out.tips = [];
   }
   return out;
@@ -111,19 +113,19 @@ export function parseWorkout(txt: string): WorkoutData {
       days.push(cur);
       continue;
     }
-    const t = line.replace(/^[\d]+[.)]\s*|^[•\-–*·]\s*/, '');
+    const tx = line.replace(/^[\d]+[.)]\s*|^[•\-–*·]\s*/, '');
     const ex = emptyEx('');
-    let m = t.match(/(\d+)\s*[xхX×]\s*(\d+(?:\s*-\s*\d+)?)/) || t.match(/(\d+)\s*(?:підход[а-яіїє]*|подход[а-я]*)?\s*по\s*(\d+(?:\s*-\s*\d+)?)/i);
+    let m = tx.match(/(\d+)\s*[xхX×]\s*(\d+(?:\s*-\s*\d+)?)/) || tx.match(/(\d+)\s*(?:підход[а-яіїє]*|подход[а-я]*)?\s*по\s*(\d+(?:\s*-\s*\d+)?)/i);
     if (m) {
       ex.sets = m[1];
       ex.reps = m[2].replace(/\s/g, '');
     }
-    if (/по\s*\d+\s*(сек|с\b)/i.test(t)) ex.reps += ' с';
-    m = t.match(/(\d+[.,]?\d*)\s*кг/i);
+    if (/по\s*\d+\s*(сек|с\b)/i.test(tx)) ex.reps += ' с';
+    m = tx.match(/(\d+[.,]?\d*)\s*кг/i);
     if (m) ex.kg = m[1];
-    m = t.match(/(?:відпочинок|отдых)\s*(\d+)\s*(сек|с|хв|хвилин[а-яіїє]*|мин[а-я]*)/i);
+    m = tx.match(/(?:відпочинок|отдых)\s*(\d+)\s*(сек|с|хв|хвилин[а-яіїє]*|мин[а-я]*)/i);
     if (m) ex.rest = /хв|мин/i.test(m[2]) ? String(+m[1] * 60) : m[1];
-    const name = t.split(/\s\d|[,(:]/)[0].trim();
+    const name = tx.split(/\s\d|[,(:]/)[0].trim();
     if (!name) continue;
     // Рядки до першого «День N» без підходів і ваги — це заголовок чи порада, а не вправа.
     if (!cur && !ex.sets && !ex.kg && !/^\d+[.)]/.test(line)) {
@@ -131,11 +133,11 @@ export function parseWorkout(txt: string): WorkoutData {
       continue;
     }
     if (!cur) {
-      cur = { name: 'День 1', items: [] };
+      cur = { name: t('День 1'), items: [] };
       days.push(cur);
     }
     ex.name = name;
-    const rest = t.slice(name.length).replace(/^[\s,:–-]+/, '').trim();
+    const rest = tx.slice(name.length).replace(/^[\s,:–-]+/, '').trim();
     if (rest && !m && !ex.sets && !ex.kg) ex.note = rest;
     cur.items.push(ex);
   }
@@ -149,11 +151,11 @@ export async function fileToText(file: File): Promise<string> {
     const r = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
     return r.value;
   }
-  if (/\.doc$/i.test(file.name)) throw new Error('Старий формат .doc не підтримується. Збережіть файл як .docx або скопіюйте текст.');
+  if (/\.doc$/i.test(file.name)) throw new Error(t('Старий формат .doc не підтримується. Збережіть файл як .docx або скопіюйте текст.'));
   return await file.text();
 }
 
-export const DEMO_WORKOUT = `День 1 (ноги і сідниці)
+const DEMO_WORKOUT_UK = `День 1 (ноги і сідниці)
 1. Присідання зі штангою 4х10 40 кг відпочинок 90 сек
 2. Румунська тяга 3х12 30 кг
 3. Випади з гантелями 3 по 12 на кожну ногу
@@ -163,9 +165,29 @@ export const DEMO_WORKOUT = `День 1 (ноги і сідниці)
 2. Жим гантелей сидячи 3х10 8 кг
 3. Планка 3 по 40 сек`;
 
-export const DEMO_MEAL = `Меню ~1600 ккал
+const DEMO_MEAL_UK = `Меню ~1600 ккал
 Пити 2 л води на день
 Сніданок: вівсяна каша 60 г, банан, йогурт 150 г
 Перекус: яблуко, мигдаль 20 г
 Обід: гречка 70 г, куряче філе 150 г, салат з огірків і помідорів
 Вечеря: хек 200 г, броколі 200 г, оливкова олія 1 ч.л.`;
+
+const DEMO_WORKOUT_RU = `День 1 (ноги и ягодицы)
+1. Приседания со штангой 4х10 40 кг отдых 90 сек
+2. Румынская тяга 3х12 30 кг
+3. Выпады с гантелями 3 по 12 на каждую ногу
+4. Ягодичный мост 4х15 50 кг
+День 2 (верх)
+1. Тяга верхнего блока 4х12 35 кг
+2. Жим гантелей сидя 3х10 8 кг
+3. Планка 3 по 40 сек`;
+
+const DEMO_MEAL_RU = `Меню ~1600 ккал
+Пить 2 л воды в день
+Завтрак: овсяная каша 60 г, банан, йогурт 150 г
+Перекус: яблоко, миндаль 20 г
+Обед: гречка 70 г, куриное филе 150 г, салат из огурцов и помидоров
+Ужин: хек 200 г, брокколи 200 г, оливковое масло 1 ч.л.`;
+
+export const DEMO_WORKOUT = lang === 'ru' ? DEMO_WORKOUT_RU : DEMO_WORKOUT_UK;
+export const DEMO_MEAL = lang === 'ru' ? DEMO_MEAL_RU : DEMO_MEAL_UK;

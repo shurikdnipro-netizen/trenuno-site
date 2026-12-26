@@ -1,0 +1,50 @@
+---
+import Base from '../../layouts/Base.astro';
+import WaitlistForm from '../../components/WaitlistForm.astro';
+const posts = (Object.values(import.meta.glob('./blog/*.astro', { eager: true })) as any[])
+  .filter((p) => p.meta).sort((a, b) => b.meta.date.localeCompare(a.meta.date)).slice(0, 5);
+---
+<Base lang="en" title="Trenuno: training and nutrition with a real coach, in one app" description="Trenuno brings online fitness and nutrition coaching into one app: workout programs, meal plans with macros, client check-ins and payments. Free calorie calculator.">
+  <section class="hero wrap">
+    <h1>Training and nutrition with a real coach, on your phone</h1>
+    <p class="lead">Trenuno is an app for online fitness and nutrition coaches and their clients. Workout programs, meal plans, check-ins and payments live in one place instead of ten chats.</p>
+    <p style="display:flex;gap:12px;flex-wrap:wrap">
+      <a class="btn" href="/en/for-coaches/">I'm a coach</a>
+      <a class="btn ghost" href="/en/calorie-calculator/">Calculate my calories</a>
+    </p>
+    <p class="muted" style="font-size:15px">Trenuno is in beta in Ukraine right now, and the app is available in Ukrainian and Russian. The English version is coming next: join the waitlist below and we'll let you know when it opens.</p>
+  </section>
+
+  <section class="wrap">
+    <div class="grid">
+      <a class="card" href="/en/for-coaches/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">For coaches</h3>
+        <p class="muted">Programs, meal plans with macros, client progress and payment reminders in one app.</p>
+        <span style="color:var(--acc)">See what's inside →</span>
+      </a>
+      <a class="card" href="/en/calorie-calculator/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">Calorie calculator</h3>
+        <p class="muted">How many calories and how much protein you need a day to lose fat or build muscle. Free, metric or imperial.</p>
+        <span style="color:var(--acc)">Calculate →</span>
+      </a>
+      <a class="card" href="/en/blog/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">Blog</h3>
+        <p class="muted">Practical guides on online coaching, client check-ins and building a coaching business.</p>
+        <span style="color:var(--acc)">Read →</span>
+      </a>
+    </div>
+  </section>
+
+  {posts.length > 0 && (
+    <section class="wrap">
+      <h2>Latest articles</h2>
+      <ul>{posts.map((p) => <li><a href={p.url.replace(/\/*$/, '/')}>{p.meta.title}</a></li>)}</ul>
+    </section>
+  )}
+
+  <section class="wrap narrow">
+    <h2>Join the waitlist</h2>
+    <p>Leave your email and we'll write once Trenuno is available in English. No spam, one or two emails at most.</p>
+    <WaitlistForm role="client" />
+  </section>
+</Base>

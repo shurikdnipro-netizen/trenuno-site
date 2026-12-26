@@ -1,10 +1,39 @@
 ---
 // Один заклик у кінці статті чи інструмента. Аудиторія: 'trainer' або 'client'.
 import { TRAINER_FORM_URL, CLIENT_FORM_URL } from '../config';
-interface Props { audience: 'trainer' | 'client'; }
-const { audience } = Astro.props;
+interface Props { audience: 'trainer' | 'client'; lang?: 'uk' | 'ru' | 'en'; }
+const { audience, lang = 'uk' } = Astro.props;
 ---
-{audience === 'trainer' ? (
+{lang === 'ru' ? (
+  audience === 'trainer' ? (
+    <aside class="cta">
+      <h3>Ведите клиентов в Trenuno: 3 месяца бесплатно</h3>
+      <p>Программы тренировок, план питания с подсчётом КБЖУ и оплата от клиентов в одном приложении, на русском и украинском. Мы набираем первых тренеров в бету.</p>
+      <a class="btn" href="/ru/dlya-trenerov/#zaiavka">Хочу в бету</a>
+      <a class="btn ghost" href="/ru/dlya-trenerov/" style="margin-left:8px">Подробнее</a>
+    </aside>
+  ) : (
+    <aside class="cta">
+      <h3>Хотите план от живого тренера?</h3>
+      <p>Калькулятор даёт среднюю цифру. Тренер составит план под ваш график, вкусы и здоровье и будет на связи каждую неделю. Оставьте заявку, и мы подберём тренера.</p>
+      <a class="btn" href="/ru/podbor-trenera/#zaiavka">Подобрать тренера</a>
+    </aside>
+  )
+) : lang === 'en' ? (
+  audience === 'trainer' ? (
+    <aside class="cta">
+      <h3>Run your online coaching in one app</h3>
+      <p>Trenuno brings workout programs, meal plans with automatic calorie and macro counts, client check-ins and payments together. We're in beta and inviting our first coaches.</p>
+      <a class="btn" href="/en/for-coaches/#waitlist">Join the waitlist</a>
+    </aside>
+  ) : (
+    <aside class="cta">
+      <h3>Want a plan from a real coach?</h3>
+      <p>A calculator gives you an average. A coach builds a plan around your schedule, your food and your health, and adjusts it every week. Trenuno is launching in English soon: leave your email and we'll let you know.</p>
+      <a class="btn" href="/en/#waitlist">Join the waitlist</a>
+    </aside>
+  )
+) : audience === 'trainer' ? (
   <aside class="cta">
     <h3>Ведіть клієнтів у Trenuno: 3 місяці безкоштовно</h3>
     <p>Програми тренувань, план харчування з підрахунком КБЖВ і оплата від клієнтів в одному застосунку. Ми набираємо перших тренерів у бету.</p>

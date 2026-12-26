@@ -1,5 +1,6 @@
 // Спільне для застосунку: підключення до Supabase, сервер Trenuno, фото, дати.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { lang, locale, t } from './i18n';
 
 export type Mode = 'both' | 'trainer' | 'nutri';
 export interface Profile {
@@ -74,6 +75,13 @@ export interface FoodLog {
   comment: string;
   commented_by: string | null;
   created_at: string;
+  kcal: FoodKcal | null;
+}
+export interface FoodKcal {
+  dishes: { name: string; grams: number; kcal: number; protein: number; fat: number; carbs: number }[];
+  total: { grams?: number; kcal: number; protein?: number; fat?: number; carbs?: number };
+  note?: string;
+  edited?: boolean;
 }
 export interface Check {
   id: string;
@@ -111,9 +119,9 @@ export async function api<T = any>(path: string, body: unknown = {}): Promise<T>
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   const session = sb ? (await sb.auth.getSession()).data.session : null;
   if (session) headers.authorization = `Bearer ${session.access_token}`;
-  const res = await fetch(`/api/app/${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  const res = await fetch(`/api/app/${path}`, { method: 'POST', headers, body: JSON.stringify({ lang, ...(body as object) }) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Помилка. Спробуйте ще раз.');
+  if (!res.ok) throw new Error(data.error ? t(data.error) : t("Помилка. Спробуйте ще раз."));
   return data as T;
 }
 
@@ -124,8 +132,8 @@ export function notify(type: string, id: string) {
 
 export function errText(e: unknown): string {
   const m = (e as { message?: string })?.message || String(e);
-  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Немає з\'єднання з інтернетом. Спробуйте ще раз.';
-  if (/Invalid login credentials/i.test(m)) return 'Невірний email або пароль.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return t("Немає з'єднання з інтернетом. Спробуйте ще раз.");
+  if (/Invalid login credentials/i.test(m)) return t("Невірний email або пароль.");
   return m;
 }
 
@@ -157,7 +165,7 @@ export async function uploadPhoto(clientId: string, folder: string, file: File):
   const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
   const path = `${clientId}/${folder}/${crypto.randomUUID()}.${ext}`;
   const { error } = await sb.storage.from('media').upload(path, blob, { contentType: type, upsert: false });
-  if (error) throw new Error('Не вдалося завантажити фото: ' + error.message);
+  if (error) throw new Error(t("Не вдалося завантажити фото: ") + error.message);
   return path;
 }
 
@@ -194,15 +202,15 @@ export function today(): string {
 
 export function dayLabel(iso: string): string {
   const d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso);
-  const t = new Date();
+  const now = new Date();
   const y = new Date(Date.now() - 864e5);
-  if (d.toDateString() === t.toDateString()) return 'Сьогодні';
-  if (d.toDateString() === y.toDateString()) return 'Вчора';
-  return d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' });
+  if (d.toDateString() === now.toDateString()) return t("Сьогодні");
+  if (d.toDateString() === y.toDateString()) return t("Вчора");
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 }
 
 export function timeLabel(iso: string): string {
-  return new Date(iso).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 export function whenLabel(iso: string): string {
@@ -254,9 +262,9 @@ export async function pushState(): Promise<'on' | 'off' | 'denied' | 'unsupporte
 }
 
 export async function enablePush(userId: string): Promise<void> {
-  if (!pushSupported() || !config.vapidPublicKey) throw new Error('Цей браузер не підтримує сповіщення.');
+  if (!pushSupported() || !config.vapidPublicKey) throw new Error(t("Цей браузер не підтримує сповіщення."));
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error('Сповіщення заборонені в налаштуваннях телефона.');
+  if (perm !== 'granted') throw new Error(t("Сповіщення заборонені в налаштуваннях телефона."));
   const reg = (await registerSW()) || (await navigator.serviceWorker.ready);
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();

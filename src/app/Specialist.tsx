@@ -6,6 +6,7 @@ import { MealView, PlanEditor, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { FoodList, WeightPanel } from './Tracking';
 import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
+import { locale, t } from './i18n';
 
 interface ClientRow {
   link: Link;
@@ -32,8 +33,8 @@ function useClients(me: P, tick: number) {
         const l = mm[0];
         return {
           link,
-          client: client || { id: link.client_id, full_name: 'Клієнт', role: 'client', spec_mode: 'both' },
-          last: l ? { body: l.body || '📷 Фото', at: l.created_at, mine: l.sender_id === me.id } : undefined,
+          client: client || { id: link.client_id, full_name: t("Клієнт"), role: 'client', spec_mode: 'both' },
+          last: l ? { body: l.body || t("📷 Фото"), at: l.created_at, mine: l.sender_id === me.id } : undefined,
           unread: mm.filter((m) => m.sender_id !== me.id && !m.read_at).length,
         } as ClientRow;
       });
@@ -54,9 +55,9 @@ export function Specialist(props: { me: P; onChanged: () => void }) {
   useEffect(() => {
     const ch = sb
       .channel('spec-inbox')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => setTick((t) => t + 1))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => setTick((n) => n + 1))
       .subscribe();
-    const read = () => setTick((t) => t + 1);
+    const read = () => setTick((n) => n + 1);
     addEventListener('trenuno-read', read);
     return () => {
       sb.removeChannel(ch);
@@ -76,7 +77,7 @@ export function Specialist(props: { me: P; onChanged: () => void }) {
   let body;
   if (section === 'client' && cid) {
     const r = rows?.find((x) => x.client.id === cid);
-    body = !rows ? <Spinner /> : r ? <ClientCard me={me} row={r} tab={tab || 'chat'} /> : <Empty>Клієнта не знайдено.</Empty>;
+    body = !rows ? <Spinner /> : r ? <ClientCard me={me} row={r} tab={tab || 'chat'} /> : <Empty>{t("Клієнта не знайдено.")}</Empty>;
   } else if (section === 'feed') body = <Feed me={me} rows={rows} />;
   else if (section === 'profile') body = <Profile me={me} onChanged={props.onChanged} />;
   else body = <Clients me={me} rows={rows} onChanged={() => setTick(tick + 1)} />;
@@ -89,15 +90,15 @@ export function Specialist(props: { me: P; onChanged: () => void }) {
         <nav class="tabbar">
           <a href="#" class={!section || section === 'clients' ? 'on' : ''}>
             <Icon n="users" />
-            Клієнти{unread > 0 && <em>{unread}</em>}
+            {t("Клієнти")}{unread > 0 && <em>{unread}</em>}
           </a>
           <a href="#feed" class={section === 'feed' ? 'on' : ''}>
             <Icon n="feed" />
-            Звіти
+            {t("Звіти")}
           </a>
           <a href="#profile" class={section === 'profile' ? 'on' : ''}>
             <Icon n="user" />
-            Профіль
+            {t("Профіль")}
           </a>
         </nav>
       )}
@@ -111,9 +112,9 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
   return (
     <div class="page">
       <div class="page-hd">
-        <h1>Клієнти</h1>
+        <h1>{t("Клієнти")}</h1>
         <button class="btn coral" onClick={() => setInviting(true)}>
-          <Icon n="plus" /> Запросити
+          <Icon n="plus" /> {t("Запросити")}
         </button>
       </div>
       <InstallHint />
@@ -121,9 +122,9 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
         <Spinner />
       ) : !props.rows.length ? (
         <Empty icon="👋">
-          <b>Запросіть першого клієнта</b>
+          <b>{t("Запросіть першого клієнта")}</b>
           <br />
-          Натисніть «Запросити», і ми дамо посилання, яке можна переслати у Viber чи Telegram. Клієнту не потрібні ні пароль, ні реєстрація.
+          {t("Натисніть «Запросити», і ми дамо посилання, яке можна переслати у Viber чи Telegram. Клієнту не потрібні ні пароль, ні реєстрація.")}
         </Empty>
       ) : (
         <div class="list">
@@ -132,10 +133,10 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
               <Avatar name={r.client.full_name} />
               <div class="grow">
                 <div class="row between">
-                  <b>{r.client.full_name || 'Без імені'}</b>
+                  <b>{r.client.full_name || t("Без імені")}</b>
                   {r.last && <span class="muted small">{whenLabel(r.last.at)}</span>}
                 </div>
-                <div class="muted small one-line">{r.last ? (r.last.mine ? 'Ви: ' : '') + r.last.body : 'Приєднався(-лась) ' + whenLabel(r.link.created_at)}</div>
+                <div class="muted small one-line">{r.last ? (r.last.mine ? t("Ви: ") : '') + r.last.body : t("Приєднався(-лась) ") + whenLabel(r.link.created_at)}</div>
               </div>
               {r.unread > 0 && <em class="badge">{r.unread}</em>}
             </a>
@@ -158,10 +159,10 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
 
 function inviteText(me: P, code: string) {
   const url = `https://trenuno.com/j/${code}`;
-  const who = me.spec_mode === 'nutri' ? 'харчування' : me.spec_mode === 'trainer' ? 'тренування' : 'тренування і харчування';
+  const who = me.spec_mode === 'nutri' ? t("харчування") : me.spec_mode === 'trainer' ? t("тренування") : t("тренування і харчування");
   return {
     url,
-    text: `Привіт! Це ${firstName(me.full_name)}. Тепер ведемо ${who} в застосунку Trenuno: програма, меню і чат в одному місці. Відкрийте посилання, пароль не потрібен: ${url}`,
+    text: t("Привіт! Це {name}. Тепер ведемо {who} в застосунку Trenuno: програма, меню і чат в одному місці. Відкрийте посилання, пароль не потрібен: {url}", { name: firstName(me.full_name), who, url }),
   };
 }
 
@@ -176,52 +177,52 @@ function InviteSheet(props: { me: P; onClose: () => void }) {
     if (error) toast(errText(error));
     else setCode(data as string);
   }
-  const t = code ? inviteText(props.me, code) : null;
+  const inv = code ? inviteText(props.me, code) : null;
   return (
-    <Sheet title="Запросити клієнта" onClose={props.onClose}>
-      {!t ? (
+    <Sheet title={t("Запросити клієнта")} onClose={props.onClose}>
+      {!inv ? (
         <div class="form">
           <label>
-            Ім'я клієнта
-            <input value={name} placeholder="Наприклад, Олена Коваль" onInput={(e) => setName((e.target as HTMLInputElement).value)} autoFocus />
+            {t("Ім'я клієнта")}
+            <input value={name} placeholder={t("Наприклад, Олена Коваль")} onInput={(e) => setName((e.target as HTMLInputElement).value)} autoFocus />
           </label>
-          <p class="muted small">Ми створимо особисте посилання. Клієнт відкриє його на телефоні й одразу потрапить до вас, без пароля.</p>
+          <p class="muted small">{t("Ми створимо особисте посилання. Клієнт відкриє його на телефоні й одразу потрапить до вас, без пароля.")}</p>
           <button class="btn" disabled={busy} onClick={create}>
-            {busy ? 'Створюємо…' : 'Створити запрошення'}
+            {busy ? t("Створюємо…") : t("Створити запрошення")}
           </button>
         </div>
       ) : (
         <div class="form">
           <div class="invite-code">{code}</div>
           <p class="center">
-            <a href={t.url} target="_blank" rel="noopener">
-              {t.url.replace('https://', '')}
+            <a href={inv.url} target="_blank" rel="noopener">
+              {inv.url.replace('https://', '')}
             </a>
           </p>
-          <textarea rows={4} readOnly value={t.text} />
+          <textarea rows={4} readOnly value={inv.text} />
           <div class="share-grid">
-            <a class="btn" href={`viber://forward?text=${encodeURIComponent(t.text)}`}>
+            <a class="btn" href={`viber://forward?text=${encodeURIComponent(inv.text)}`}>
               Viber
             </a>
-            <a class="btn" href={`https://t.me/share/url?url=${encodeURIComponent(t.url)}&text=${encodeURIComponent(t.text.replace(t.url, '').trim())}`} target="_blank" rel="noopener">
+            <a class="btn" href={`https://t.me/share/url?url=${encodeURIComponent(inv.url)}&text=${encodeURIComponent(inv.text.replace(inv.url, '').trim())}`} target="_blank" rel="noopener">
               Telegram
             </a>
             <button
               class="btn ghost"
               onClick={async () => {
-                await navigator.clipboard.writeText(t.text);
-                toast('Скопійовано');
+                await navigator.clipboard.writeText(inv.text);
+                toast(t("Скопійовано"));
               }}
             >
-              <Icon n="copy" size={18} /> Копіювати
+              <Icon n="copy" size={18} /> {t("Копіювати")}
             </button>
             {'share' in navigator && (
-              <button class="btn ghost" onClick={() => navigator.share({ text: t.text }).catch(() => {})}>
-                <Icon n="share" size={18} /> Інше
+              <button class="btn ghost" onClick={() => navigator.share({ text: inv.text }).catch(() => {})}>
+                <Icon n="share" size={18} /> {t("Інше")}
               </button>
             )}
           </div>
-          <p class="muted small">Код діє 30 днів і лише для однієї людини. Якщо клієнт уже має Trenuno, він може ввести код у Профілі.</p>
+          <p class="muted small">{t("Код діє 30 днів і лише для однієї людини. Якщо клієнт уже має Trenuno, він може ввести код у Профілі.")}</p>
         </div>
       )}
     </Sheet>
@@ -244,21 +245,21 @@ function PendingInvites(props: { me: P }) {
   if (!items.length) return null;
   return (
     <div class="card">
-      <b>Чекаємо, поки приєднаються</b>
+      <b>{t("Чекаємо, поки приєднаються")}</b>
       {items.map((i) => (
         <div class="row between inv-row">
           <span>
-            {i.client_name || 'Без імені'} · <code>{i.code}</code>
+            {i.client_name || t("Без імені")} · <code>{i.code}</code>
           </span>
           <span class="row">
             <button class="link small" onClick={() => setShow(i.code)}>
-              Надіслати ще раз
+              {t("Надіслати ще раз")}
             </button>
             <button
               class="icon-btn"
-              aria-label="Скасувати запрошення"
+              aria-label={t("Скасувати запрошення")}
               onClick={async () => {
-                if (!confirm('Скасувати це запрошення?')) return;
+                if (!confirm(t("Скасувати це запрошення?"))) return;
                 await sb.from('invites').delete().eq('code', i.code);
                 setN(n + 1);
               }}
@@ -269,7 +270,7 @@ function PendingInvites(props: { me: P }) {
         </div>
       ))}
       {show && (
-        <Sheet title="Запрошення" onClose={() => setShow(null)}>
+        <Sheet title={t("Запрошення")} onClose={() => setShow(null)}>
           <ShareBlock me={props.me} code={show} />
         </Sheet>
       )}
@@ -278,26 +279,26 @@ function PendingInvites(props: { me: P }) {
 }
 
 function ShareBlock(props: { me: P; code: string }) {
-  const t = inviteText(props.me, props.code);
+  const inv = inviteText(props.me, props.code);
   return (
     <div class="form">
       <div class="invite-code">{props.code}</div>
-      <textarea rows={4} readOnly value={t.text} />
+      <textarea rows={4} readOnly value={inv.text} />
       <div class="share-grid">
-        <a class="btn" href={`viber://forward?text=${encodeURIComponent(t.text)}`}>
+        <a class="btn" href={`viber://forward?text=${encodeURIComponent(inv.text)}`}>
           Viber
         </a>
-        <a class="btn" href={`https://t.me/share/url?url=${encodeURIComponent(t.url)}&text=${encodeURIComponent(t.text.replace(t.url, '').trim())}`} target="_blank" rel="noopener">
+        <a class="btn" href={`https://t.me/share/url?url=${encodeURIComponent(inv.url)}&text=${encodeURIComponent(inv.text.replace(inv.url, '').trim())}`} target="_blank" rel="noopener">
           Telegram
         </a>
         <button
           class="btn ghost"
           onClick={async () => {
-            await navigator.clipboard.writeText(t.text);
-            toast('Скопійовано');
+            await navigator.clipboard.writeText(inv.text);
+            toast(t("Скопійовано"));
           }}
         >
-          Копіювати
+          {t("Копіювати")}
         </button>
       </div>
     </div>
@@ -308,20 +309,20 @@ function ShareBlock(props: { me: P; code: string }) {
 function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
   const { me, row } = props;
   const mode = me.spec_mode;
-  const tabs: [string, string][] = [['chat', 'Чат']];
-  if (mode !== 'nutri') tabs.push(['workout', 'Тренування']);
-  if (mode !== 'trainer') tabs.push(['food', 'Харчування']);
-  tabs.push(['progress', 'Прогрес']);
+  const tabs: [string, string][] = [['chat', t("Чат")]];
+  if (mode !== 'nutri') tabs.push(['workout', t("Тренування")]);
+  if (mode !== 'trainer') tabs.push(['food', t("Харчування")]);
+  tabs.push(['progress', t("Прогрес")]);
   const tab = tabs.some(([k]) => k === props.tab) ? props.tab : 'chat';
   const base = `#client/${row.client.id}/`;
   return (
     <div class="card-page">
       <header class="card-hd">
-        <a href="#" class="icon-btn" aria-label="Назад">
+        <a href="#" class="icon-btn" aria-label={t("Назад")}>
           <Icon n="back" />
         </a>
         <Avatar name={row.client.full_name} size={36} />
-        <b class="grow one-line">{row.client.full_name || 'Клієнт'}</b>
+        <b class="grow one-line">{row.client.full_name || t("Клієнт")}</b>
         <ClientMenu row={row} />
       </header>
       <nav class="seg">
@@ -337,7 +338,7 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
       {tab === 'food' && (
         <div class="page">
           <PlansTab row={row} kind="meal" />
-          <h2 class="sec">Фото тарілок</h2>
+          <h2 class="sec">{t("Фото тарілок")}</h2>
           <FoodList clientId={row.client.id} asSpecialist />
         </div>
       )}
@@ -354,10 +355,10 @@ function ClientMenu(props: { row: ClientRow }) {
   return (
     <button
       class="icon-btn"
-      aria-label="Видалити клієнта"
-      title="Видалити клієнта"
+      aria-label={t("Видалити клієнта")}
+      title={t("Видалити клієнта")}
       onClick={async () => {
-        if (!confirm(`Від'єднати ${props.row.client.full_name || 'клієнта'}? Чат, програми й меню для нього буде видалено.`)) return;
+        if (!confirm(t("Від'єднати {name}? Чат, програми й меню для нього буде видалено.", { name: props.row.client.full_name || t("клієнта") }))) return;
         const { error } = await sb.from('links').delete().eq('id', props.row.link.id);
         if (error) toast(errText(error));
         else {
@@ -390,15 +391,15 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
   return (
     <div class={isW ? 'page' : ''}>
       <div class="plans-hd">
-        <h2 class="sec">{isW ? 'Програма тренувань' : 'Меню'}</h2>
+        <h2 class="sec">{isW ? t("Програма тренувань") : t("Меню")}</h2>
         <div class="row">
           {active && (
             <button class="btn small ghost" onClick={() => setEditing(active)}>
-              <Icon n="edit" size={16} /> Змінити
+              <Icon n="edit" size={16} /> {t("Змінити")}
             </button>
           )}
           <button class="btn small" onClick={() => setEditing('new')}>
-            <Icon n="plus" size={16} /> {active ? 'Нова' : isW ? 'Створити програму' : 'Створити меню'}
+            <Icon n="plus" size={16} /> {active ? t("Нова") : isW ? t("Створити програму") : t("Створити меню")}
           </button>
         </div>
       </div>
@@ -410,16 +411,16 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
         )
       ) : (
         <Empty icon={isW ? '🏋️' : '🥗'}>
-          {isW ? 'Програми ще немає. Вставте текст чи файл Word, і ми розкладемо його по днях і вправах.' : 'Меню ще немає. Вставте текст чи файл Word, і ми розкладемо його по прийомах їжі.'}
+          {isW ? t("Програми ще немає. Вставте текст чи файл Word, і ми розкладемо його по днях і вправах.") : t("Меню ще немає. Вставте текст чи файл Word, і ми розкладемо його по прийомах їжі.")}
         </Empty>
       )}
       {old.length > 0 && (
         <details class="archive">
-          <summary>Архів ({old.length})</summary>
+          <summary>{t("Архів (")}{old.length})</summary>
           {old.map((p) => (
             <div class="row between">
               <span>
-                {p.title} <span class="muted small">· {new Date(p.created_at).toLocaleDateString('uk-UA')}</span>
+                {p.title} <span class="muted small">· {new Date(p.created_at).toLocaleDateString(locale())}</span>
               </span>
               <button
                 class="link small"
@@ -429,7 +430,7 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
                   setN(n + 1);
                 }}
               >
-                Зробити активною
+                {t("Зробити активною")}
               </button>
             </div>
           ))}
@@ -479,18 +480,18 @@ function Feed(props: { me: P; rows: ClientRow[] | null }) {
       setItems(out);
     });
   }, [props.rows?.length]);
-  const nameOf = (id: string) => props.rows?.find((r) => r.client.id === id)?.client.full_name || 'Клієнт';
+  const nameOf = (id: string) => props.rows?.find((r) => r.client.id === id)?.client.full_name || t("Клієнт");
   const shown = (items || []).filter((i) => filter === 'all' || i.kind === filter);
   return (
     <div class="page">
-      <h1>Звіти за тиждень</h1>
+      <h1>{t("Звіти за тиждень")}</h1>
       <div class="chips">
         {(
           [
-            ['all', 'Усе'],
-            ['food', '🍽 Тарілки'],
-            ['weight', '⚖️ Вага'],
-            ['done', '✅ Тренування'],
+            ['all', t("Усе")],
+            ['food', t("🍽 Тарілки")],
+            ['weight', t("⚖️ Вага")],
+            ['done', t("✅ Тренування")],
           ] as const
         ).map(([k, l]) => (
           <button class={'chip' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>
@@ -501,7 +502,7 @@ function Feed(props: { me: P; rows: ClientRow[] | null }) {
       {!items ? (
         <Spinner />
       ) : !shown.length ? (
-        <Empty icon="📋">Тут з'являться фото тарілок, вага й виконані тренування ваших клієнтів.</Empty>
+        <Empty icon="📋">{t("Тут з'являться фото тарілок, вага й виконані тренування ваших клієнтів.")}</Empty>
       ) : (
         <div class="feed">
           {shown.map((i) => (
@@ -514,13 +515,14 @@ function Feed(props: { me: P; rows: ClientRow[] | null }) {
                 </div>
                 {i.kind === 'food' && (
                   <div>
-                    🍽 {i.f.meal}
+                    🍽 {t(i.f.meal)}
+                    {i.f.kcal && <span class="muted"> · ≈ {i.f.kcal.total.kcal} {t("ккал")}</span>}
                     {i.f.note && <span class="muted"> · {i.f.note}</span>}
-                    {i.f.comment ? <span class="ok small"> · прокоментовано</span> : <span class="coral-t small"> · чекає коментаря</span>}
+                    {i.f.comment ? <span class="ok small"> {t("· прокоментовано")}</span> : <span class="coral-t small"> {t("· чекає коментаря")}</span>}
                   </div>
                 )}
-                {i.kind === 'weight' && <div>⚖️ {i.w.kg} кг</div>}
-                {i.kind === 'done' && <div>✅ Виконав(-ла) тренування</div>}
+                {i.kind === 'weight' && <div>⚖️ {i.w.kg} {t("кг")}</div>}
+                {i.kind === 'done' && <div>{t("✅ Виконав(-ла) тренування")}</div>}
               </div>
               {i.kind === 'food' && <Photo path={i.f.photo_path} class="thumb" onOpen={() => go(`client/${i.client}/food`)} />}
             </a>

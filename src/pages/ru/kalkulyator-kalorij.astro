@@ -1,0 +1,87 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cta from '../../components/Cta.astro';
+---
+<Base lang="ru" title="Калькулятор калорий для похудения онлайн: норма калорий и белка в день" description="Бесплатный калькулятор калорий. Посчитайте, сколько калорий, белков, жиров и углеводов нужно в день, чтобы похудеть, набрать массу или поддерживать вес.">
+  <article class="wrap narrow">
+    <h1>Калькулятор калорий: сколько нужно в день, чтобы похудеть</h1>
+    <p class="lead">Введите свои данные, и калькулятор покажет норму калорий, белков, жиров и углеводов для вашей цели.</p>
+
+    <form id="calc" class="card">
+      <div class="grid">
+        <div><label for="sex">Пол</label>
+          <select id="sex"><option value="f">Женщина</option><option value="m">Мужчина</option></select></div>
+        <div><label for="age">Возраст, лет</label><input id="age" type="number" inputmode="numeric" min="14" max="99" value="30" required /></div>
+        <div><label for="h">Рост, см</label><input id="h" type="number" inputmode="numeric" min="120" max="230" value="165" required /></div>
+        <div><label for="w">Вес, кг</label><input id="w" type="number" inputmode="decimal" min="35" max="250" step="0.1" value="65" required /></div>
+        <div><label for="act">Активность</label>
+          <select id="act">
+            <option value="1.2">Сидячая работа, без спорта</option>
+            <option value="1.375" selected>Тренировки 1–3 раза в неделю</option>
+            <option value="1.55">Тренировки 3–5 раз в неделю</option>
+            <option value="1.725">Тренировки 6–7 раз в неделю</option>
+            <option value="1.9">Физическая работа и тренировки</option>
+          </select></div>
+        <div><label for="goal">Цель</label>
+          <select id="goal">
+            <option value="-0.15">Похудеть</option>
+            <option value="0">Поддерживать вес</option>
+            <option value="0.1">Набрать мышцы</option>
+          </select></div>
+      </div>
+      <p style="margin-bottom:0"><button class="btn" type="submit">Посчитать</button></p>
+    </form>
+
+    <div id="res" class="card" hidden style="margin-top:18px">
+      <p style="margin-top:0" class="muted">Ваша норма в день</p>
+      <p style="font-size:40px;font-weight:700;margin:0;color:var(--acc)"><span id="kcal"></span> ккал</p>
+      <div class="grid" style="margin-top:12px">
+        <div><strong id="p"></strong> г белка</div>
+        <div><strong id="f"></strong> г жиров</div>
+        <div><strong id="c"></strong> г углеводов</div>
+      </div>
+      <p class="muted" style="margin-bottom:0;font-size:15px">Базовый обмен (в покое): <span id="bmr"></span> ккал. <span id="note"></span></p>
+    </div>
+
+    <Cta audience="client" lang="ru" />
+
+    <h2>Как считает калькулятор</h2>
+    <p>Сначала считаем базовый обмен, то есть сколько энергии тело тратит в покое. Для этого используем формулу Миффлина — Сан Жеора, которую диетологи считают одной из самых точных для взрослых.</p>
+    <ul>
+      <li>Женщины: 10 × вес + 6,25 × рост − 5 × возраст − 161</li>
+      <li>Мужчины: 10 × вес + 6,25 × рост − 5 × возраст + 5</li>
+    </ul>
+    <p>Затем умножаем на коэффициент активности (от 1,2 до 1,9). Для похудения вычитаем 15%, для набора мышц добавляем 10%. Такой дефицит даёт медленное, но устойчивое похудение без срывов.</p>
+
+    <h2>Сколько белка, жиров и углеводов</h2>
+    <ul>
+      <li><strong>Белок:</strong> 1,8 г на кг веса при похудении и наборе, 1,4 г при поддержании. Белок сохраняет мышцы и дольше держит сытость.</li>
+      <li><strong>Жиры:</strong> 0,9 г на кг веса. Меньше не стоит, особенно женщинам: жиры нужны для гормонов.</li>
+      <li><strong>Углеводы:</strong> остальные калории.</li>
+    </ul>
+
+    <h2>Почему цифра может не сработать</h2>
+    <p>Калькулятор даёт среднее значение. На практике норма отличается на 10–15% из-за генетики, сна, стресса и того, насколько точно вы считаете еду. Поэтому первые 2–3 недели стоит следить за весом и корректировать калории. Именно это делает тренер или нутрициолог: смотрит на вашу динамику и меняет план.</p>
+    <p class="muted">Если у вас есть хронические заболевания, вы беременны или кормите грудью, посоветуйтесь с врачом перед изменением питания.</p>
+  </article>
+
+  <script>
+    const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU');
+    $('calc').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const sex = $('sex').value, age = +$('age').value, h = +$('h').value, w = +$('w').value;
+      const act = +$('act').value, goal = +$('goal').value;
+      const bmr = 10 * w + 6.25 * h - 5 * age + (sex === 'm' ? 5 : -161);
+      let kcal = bmr * act * (1 + goal);
+      const floor = sex === 'm' ? 1500 : 1200;
+      let note = '';
+      if (kcal < floor) { kcal = floor; note = `Не опускайтесь ниже ${floor} ккал без наблюдения специалиста.`; }
+      const p = w * (goal === 0 ? 1.4 : 1.8), f = w * 0.9;
+      const c = Math.max(0, (kcal - p * 4 - f * 9) / 4);
+      $('kcal').textContent = fmt(kcal); $('p').textContent = fmt(p); $('f').textContent = fmt(f); $('c').textContent = fmt(c);
+      $('bmr').textContent = fmt(bmr); $('note').textContent = note;
+      const res = $('res'); res.hidden = false; res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  </script>
+</Base>

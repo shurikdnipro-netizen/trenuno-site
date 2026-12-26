@@ -1,0 +1,50 @@
+---
+// Англомовна форма листа очікування. Надсилає на ту саму пошту через FormSubmit.
+import { FORM_ACTION } from '../config';
+interface Props { role?: 'coach' | 'client'; }
+const { role = 'coach' } = Astro.props;
+---
+<form class="card lead-form" id="waitlist" method="post" action={FORM_ACTION || undefined} data-endpoint={FORM_ACTION}>
+  <input type="hidden" name="_subject" value="Trenuno EN: new waitlist signup" />
+  <input type="hidden" name="_template" value="table" />
+  <input type="hidden" name="Language" value="English site" />
+  <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
+  <div class="grid">
+    <div><label for="wl-name">Name</label><input id="wl-name" name="Name" required autocomplete="name" /></div>
+    <div><label for="wl-email">Email</label><input id="wl-email" name="email" type="email" required autocomplete="email" /></div>
+    <div><label for="wl-role">I am</label>
+      <select id="wl-role" name="Role">
+        <option selected={role === 'coach'}>A fitness coach</option>
+        <option>A nutrition coach / nutritionist</option>
+        <option selected={role === 'client'}>Looking for a coach</option>
+      </select>
+    </div>
+    <div><label for="wl-country">Country (optional)</label><input id="wl-country" name="Country" autocomplete="country-name" /></div>
+  </div>
+  <p style="margin-bottom:0"><button class="btn" type="submit">Join the waitlist</button></p>
+  <p class="done muted" hidden>Thank you! We'll email you when Trenuno is available in English.</p>
+  <p class="err" hidden style="color:var(--acc)">Something went wrong. Please try again in a minute.</p>
+</form>
+<script>
+  document.querySelectorAll<HTMLFormElement>('form#waitlist').forEach((f) => {
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const done = f.querySelector<HTMLElement>('.done')!, err = f.querySelector<HTMLElement>('.err')!;
+      const btn = f.querySelector<HTMLButtonElement>('button')!;
+      err.hidden = true;
+      const url = f.dataset.endpoint;
+      if (!url) { done.hidden = false; return; }
+      btn.disabled = true;
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(f) });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || String(data.success) !== 'true') throw new Error(data.message || String(r.status));
+        done.hidden = false; f.reset();
+      } catch (ex) {
+        console.error('Waitlist form error:', ex);
+        err.textContent = 'Something went wrong: ' + ((ex as Error).message || 'network error') + '. Email us at hello@trenuno.com.';
+        err.hidden = false;
+      } finally { btn.disabled = false; }
+    });
+  });
+</script>

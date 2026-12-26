@@ -7,17 +7,24 @@
 //   SUPABASE_ANON_KEY     publishable key (sb_publishable_...) — публічний
 //   SUPABASE_SECRET_KEY   secret key (sb_secret_...) — лише тут, ніколи не на сайті
 //   TELEGRAM_BOT_TOKEN    токен бота від @BotFather (необов'язково)
+import { asLang, translate, type Lang } from '../src/app/i18n-core';
+import { Anthropic, analyzeFood, type KcalMedia } from './kcal';
 import { generateVapidKeys, sendPush, type PushSub, type VapidKeys } from './webpush';
 
 export interface AppEnv {
   LIMITER: DurableObjectNamespace<{
     reserve(day: string, who: string, perVisitor: number, total: number):
       { ok: true; left: number } | { ok: false; reason: 'visitor' | 'total' };
+    release(day: string, who: string): void;
   }>;
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
   SUPABASE_SECRET_KEY?: string;
   TELEGRAM_BOT_TOKEN?: string;
+  ANTHROPIC_API_KEY?: string;
+  CLAUDE_MODEL?: string;
+  APP_KCAL_PER_CLIENT?: string; // підрахунків калорій на одного клієнта за добу (фото тарілок — без ліміту)
+  APP_KCAL_TOTAL?: string; // підрахунків на весь застосунок за добу (захист бюджету)
 }
 
 const SITE = 'https://trenuno.com';
@@ -152,6 +159,7 @@ async function register(request: Request, env: AppEnv): Promise<Response> {
   if (email.endsWith(`@${CLIENT_EMAIL_DOMAIN}`)) return fail('Цей email не підходить.');
   if (password.length < 8) return fail('Пароль має бути щонайменше 8 символів.');
   if (!name) return fail('Вкажіть ім\'я.');
+  if ((b as Record<string, unknown>).privacy !== true) return fail('Позначте згоду з Політикою приватності.');
   if (!(await allow(request, env, 'register', 10, 300))) return fail('Забагато спроб. Спробуйте за годину.', 429);
 
   const res = await sb(env, '/auth/v1/admin/users', {
@@ -160,7 +168,7 @@ async function register(request: Request, env: AppEnv): Promise<Response> {
       email,
       password,
       email_confirm: true,
-      user_metadata: { full_name: name, spec_mode: mode },
+      user_metadata: { full_name: name, spec_mode: mode, lang: asLang(b.lang), privacy_at: new Date().toISOString() },
       app_metadata: { role: 'specialist' },
     }),
   });
@@ -210,6 +218,7 @@ async function enterCode(request: Request, env: AppEnv): Promise<Response> {
   if (inv.used_by) {
     return fail('Цей код уже використано. Відкрийте застосунок на телефоні, де ви вже увійшли, або попросіть у фахівця новий код.', 409);
   }
+  if ((b as Record<string, unknown>).privacy !== true) return fail('Позначте згоду з Політикою приватності.');
   const name = String(b.name || inv.client_name || '').trim().slice(0, 80);
   const email = `c-${crypto.randomUUID()}@${CLIENT_EMAIL_DOMAIN}`;
   const created = await sb(env, '/auth/v1/admin/users', {
@@ -218,7 +227,7 @@ async function enterCode(request: Request, env: AppEnv): Promise<Response> {
       email,
       password: randomPassword(),
       email_confirm: true,
-      user_metadata: { full_name: name },
+      user_metadata: { full_name: name, lang: asLang(b.lang), privacy_at: new Date().toISOString() },
       app_metadata: { role: 'client' },
     }),
   });
@@ -251,10 +260,30 @@ async function loginCode(request: Request, env: AppEnv): Promise<Response> {
 
 // ---------- Сповіщення ----------
 type Note = { title: string; body: string; url: string; tag: string };
+type L = (s: string, params?: Record<string, string | number>) => string;
+type MakeNote = (L: L) => Note;
 
-async function deliver(env: AppEnv, userIds: string[], note: Note) {
-  if (!userIds.length) return;
-  const ids = userIds.join(',');
+// Мова отримувача (обирається в застосунку, зберігається в user_metadata.lang).
+async function langOf(env: AppEnv, uid: string): Promise<Lang> {
+  try {
+    const u = await sbJson<{ user_metadata?: { lang?: string } }>(env, `/auth/v1/admin/users/${uid}`);
+    return asLang(u.user_metadata?.lang);
+  } catch {
+    return 'uk';
+  }
+}
+
+async function deliver(env: AppEnv, userIds: string[], make: MakeNote) {
+  await Promise.all(
+    userIds.map(async (uid) => {
+      const lang = await langOf(env, uid);
+      await deliverOne(env, uid, make((s, p) => translate(lang, s, p)), lang);
+    }),
+  );
+}
+
+async function deliverOne(env: AppEnv, uid: string, note: Note, lang: Lang) {
+  const ids = uid;
   const [subs, tgs] = await Promise.all([
     sbJson<(PushSub & { id: string })[]>(env, `/rest/v1/push_subs?user_id=in.(${ids})&select=id,endpoint,p256dh,auth`),
     sbJson<{ chat_id: number | null }[]>(env, `/rest/v1/tg_links?user_id=in.(${ids})&chat_id=not.is.null&select=chat_id`),
@@ -279,7 +308,7 @@ async function deliver(env: AppEnv, userIds: string[], note: Note) {
         tg(env, 'sendMessage', {
           chat_id: t.chat_id,
           text: `🔔 ${note.title}\n${note.body}`,
-          reply_markup: { inline_keyboard: [[{ text: 'Відкрити Trenuno', url: SITE + note.url }]] },
+          reply_markup: { inline_keyboard: [[{ text: translate(lang, 'Відкрити Trenuno'), url: SITE + note.url }]] },
         }).catch((e) => console.error('tg:', e)),
       );
     }
@@ -305,7 +334,7 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
     );
 
   let to: string[] = [];
-  let note: Note | null = null;
+  let note: MakeNote | null = null;
 
   if (b.type === 'message') {
     const m = (await sbJson<{ sender_id: string; body: string; photo_path: string | null; link_id: string; links: { specialist_id: string; client_id: string } }[]>(
@@ -315,22 +344,25 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
     if (!m || m.sender_id !== me.id) return fail('Немає доступу.', 403);
     const other = m.links.specialist_id === me.id ? m.links.client_id : m.links.specialist_id;
     to = [other];
-    note = {
-      title: await name(me.id),
-      body: m.body ? short(m.body) : '📷 Фото',
+    const title = await name(me.id);
+    note = (L) => ({
+      title,
+      body: m.body ? short(m.body) : L('📷 Фото'),
       url: `/app/#chat/${m.link_id}`,
       tag: `chat-${m.link_id}`,
-    };
+    });
   } else if (b.type === 'food') {
     const f = (await sbJson<{ client_id: string; meal: string }[]>(env, `/rest/v1/food_logs?id=eq.${id}&select=client_id,meal`))[0];
     if (!f || f.client_id !== me.id) return fail('Немає доступу.', 403);
     to = await specialistsOf(me.id);
-    note = { title: await name(me.id), body: `🍽 Фото тарілки${f.meal ? ` (${f.meal.toLowerCase()})` : ''}`, url: `/app/#client/${me.id}/food`, tag: `food-${me.id}` };
+    const title = await name(me.id);
+    note = (L) => ({ title, body: L('🍽 Фото тарілки') + (f.meal ? ` (${L(f.meal).toLowerCase()})` : ''), url: `/app/#client/${me.id}/food`, tag: `food-${me.id}` });
   } else if (b.type === 'weight') {
     const w = (await sbJson<{ client_id: string; kg: number }[]>(env, `/rest/v1/weights?id=eq.${id}&select=client_id,kg`))[0];
     if (!w || w.client_id !== me.id) return fail('Немає доступу.', 403);
     to = await specialistsOf(me.id);
-    note = { title: await name(me.id), body: `⚖️ Вага ${w.kg} кг`, url: `/app/#client/${me.id}/progress`, tag: `weight-${me.id}` };
+    const title = await name(me.id);
+    note = (L) => ({ title, body: L('⚖️ Вага {kg} кг', { kg: w.kg }), url: `/app/#client/${me.id}/progress`, tag: `weight-${me.id}` });
   } else if (b.type === 'plan') {
     const p = (await sbJson<{ kind: string; title: string; links: { specialist_id: string; client_id: string } }[]>(
       env,
@@ -338,12 +370,13 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
     ))[0];
     if (!p || p.links.specialist_id !== me.id) return fail('Немає доступу.', 403);
     to = [p.links.client_id];
-    note = {
-      title: await name(me.id),
-      body: `${p.kind === 'workout' ? '🏋️ Нова програма тренувань' : '🥗 Нове меню'}${p.title ? `: ${short(p.title, 60)}` : ''}`,
+    const title = await name(me.id);
+    note = (L) => ({
+      title,
+      body: L(p.kind === 'workout' ? '🏋️ Нова програма тренувань' : '🥗 Нове меню') + (p.title ? `: ${short(p.title, 60)}` : ''),
       url: p.kind === 'workout' ? '/app/#workout' : '/app/#food',
       tag: `plan-${id}`,
-    };
+    });
   } else if (b.type === 'comment') {
     const f = (await sbJson<{ client_id: string; comment: string; commented_by: string }[]>(
       env,
@@ -351,7 +384,8 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
     ))[0];
     if (!f || f.commented_by !== me.id) return fail('Немає доступу.', 403);
     to = [f.client_id];
-    note = { title: await name(me.id), body: `💬 Коментар до тарілки: ${short(f.comment, 100)}`, url: '/app/#food', tag: `comment-${id}` };
+    const title = await name(me.id);
+    note = (L) => ({ title, body: L('💬 Коментар до тарілки: {text}', { text: short(f.comment, 100) }), url: '/app/#food', tag: `comment-${id}` });
   } else if (b.type === 'workout_done') {
     // id = plan id
     const p = (await sbJson<{ title: string; links: { specialist_id: string; client_id: string } }[]>(
@@ -360,7 +394,8 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
     ))[0];
     if (!p || p.links.client_id !== me.id) return fail('Немає доступу.', 403);
     to = [p.links.specialist_id];
-    note = { title: await name(me.id), body: '✅ Тренування виконано', url: `/app/#client/${me.id}/workout`, tag: `done-${id}` };
+    const title = await name(me.id);
+    note = (L) => ({ title, body: L('✅ Тренування виконано'), url: `/app/#client/${me.id}/workout`, tag: `done-${id}` });
   } else {
     return fail('Невідомий тип.');
   }
@@ -368,6 +403,79 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
   // Надсилаємо у фоні, щоб застосунок не чекав.
   ctx.waitUntil(deliver(env, to, note).catch((e) => console.error('deliver:', e)));
   return json({ ok: true });
+}
+
+// ---------- /api/app/food-kcal: калорії по фото тарілки (лише за натисканням кнопки) ----------
+function toBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function foodKcal(request: Request, env: AppEnv): Promise<Response> {
+  const me = await currentUser(request, env);
+  if (!me) return fail('Увійдіть ще раз.', 401);
+  const b = (await request.json().catch(() => ({}))) as { id?: string; lang?: string };
+  const id = String(b.id || '');
+  if (!/^[0-9a-f-]{36}$/.test(id)) return fail('Немає id.');
+  const f = (await sbJson<{ client_id: string; photo_path: string | null; kcal: unknown }[]>(
+    env,
+    `/rest/v1/food_logs?id=eq.${id}&select=client_id,photo_path,kcal`,
+  ))[0];
+  if (!f) return fail('Немає доступу.', 403);
+  if (f.client_id !== me.id) {
+    const l = await sbJson<unknown[]>(env, `/rest/v1/links?client_id=eq.${f.client_id}&specialist_id=eq.${me.id}&select=id`);
+    if (!l.length) return fail('Немає доступу.', 403);
+  }
+  if (f.kcal) return json({ kcal: f.kcal }); // уже пораховано — вдруге не платимо
+  if (!f.photo_path) return fail('Немає фото.');
+  if (!env.ANTHROPIC_API_KEY) return json({ error: 'Підрахунок калорій ще налаштовується. Спробуйте пізніше.', code: 'not_configured' }, 503);
+
+  const day = new Date().toISOString().slice(0, 10);
+  const limiter = env.LIMITER.get(env.LIMITER.idFromName('app-kcal'));
+  const perClient = Number(env.APP_KCAL_PER_CLIENT) || 3;
+  const total = Number(env.APP_KCAL_TOTAL) || 150;
+  const slot = await limiter.reserve(day, f.client_id, perClient, total);
+  if (!slot.ok) {
+    return json({ error: slot.reason === 'visitor' ? 'На сьогодні ліміт підрахунків калорій вичерпано. Він оновиться завтра, а фото тарілок можна надсилати й далі.' : 'Сьогодні вже дуже багато підрахунків. Спробуйте завтра.', code: 'limit' }, 429);
+  }
+  const release = async () => {
+    await limiter.release(day, f.client_id);
+  };
+
+  try {
+    const img = await sb(env, `/storage/v1/object/media/${f.photo_path.split('/').map(encodeURIComponent).join('/')}`);
+    if (!img.ok) throw new Error(`storage ${img.status}`);
+    const type = (img.headers.get('content-type') || 'image/jpeg').split(';')[0];
+    const media: KcalMedia = type === 'image/png' || type === 'image/webp' ? type : 'image/jpeg';
+    const buf = await img.arrayBuffer();
+    if (buf.byteLength > 3_500_000) {
+      await release();
+      return fail('Фото завелике для підрахунку.', 413);
+    }
+    const r = await analyzeFood(env, toBase64(buf), media, b.lang === 'ru' ? 'ru' : 'uk');
+    if (r === 'refusal' || !r.isFood) {
+      await release();
+      return fail('На фото не вдалося розпізнати їжу.', 422);
+    }
+    const kcal = { ...r, by: me.id, at: new Date().toISOString() };
+    await sbJson(env, `/rest/v1/food_logs?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ kcal }) });
+    return json({ kcal });
+  } catch (err) {
+    await release().catch(() => {});
+    if (err instanceof Anthropic.RateLimitError) return fail('Сервіс зараз перевантажений. Спробуйте за хвилину.', 503);
+    if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+      console.error('Ключ Anthropic не працює:', err.message);
+      return json({ error: 'Підрахунок калорій ще налаштовується. Спробуйте пізніше.', code: 'not_configured' }, 503);
+    }
+    if (err instanceof Anthropic.APIError) {
+      console.error(`Claude API ${err.status}:`, err.message);
+      return fail('Підрахунок тимчасово недоступний. Спробуйте пізніше.', 502);
+    }
+    console.error('food-kcal:', err);
+    return fail('Не вдалося порахувати. Спробуйте ще раз.', 500);
+  }
 }
 
 // ---------- Telegram-бот ----------
@@ -393,18 +501,21 @@ async function telegramSetup(env: AppEnv): Promise<Response> {
     secret_token: await tgSecret(env),
     allowed_updates: ['message'],
   });
-  await tg(env, 'setMyDescription', {
-    description: 'Сповіщення Trenuno: нові повідомлення від тренера чи нутриціолога, програми й меню.',
-  });
+  const desc = 'Сповіщення Trenuno: нові повідомлення від тренера чи нутриціолога, програми й меню.';
+  await tg(env, 'setMyDescription', { description: desc });
+  await tg(env, 'setMyDescription', { description: translate('ru', desc), language_code: 'ru' });
   return json({ ok: (r as { ok: boolean }).ok, telegram: r });
 }
 
 async function telegramWebhook(request: Request, env: AppEnv): Promise<Response> {
   if (!env.TELEGRAM_BOT_TOKEN || !configured(env)) return json({ ok: true });
   if (request.headers.get('x-telegram-bot-api-secret-token') !== (await tgSecret(env))) return fail('no', 403);
-  const u = (await request.json().catch(() => ({}))) as { message?: { chat: { id: number }; text?: string } };
+  const u = (await request.json().catch(() => ({}))) as { message?: { chat: { id: number }; text?: string; from?: { language_code?: string } } };
   const msg = u.message;
   if (!msg?.text) return json({ ok: true });
+  // Відповідаємо мовою Telegram користувача: російська або українська (за замовчуванням).
+  const lang: Lang = /^ru/i.test(msg.from?.language_code || '') ? 'ru' : 'uk';
+  const L = (s: string) => translate(lang, s);
   const chat = msg.chat.id;
   const m = msg.text.match(/^\/start\s+([a-f0-9]{24})$/);
   if (m) {
@@ -416,19 +527,19 @@ async function telegramWebhook(request: Request, env: AppEnv): Promise<Response>
     await tg(env, 'sendMessage', {
       chat_id: chat,
       text: rows.length
-        ? '✅ Готово! Сюди приходитимуть сповіщення Trenuno: нові повідомлення, програми й меню.'
-        : 'Посилання застаріло. Відкрийте Trenuno → Профіль → «Сповіщення в Telegram» ще раз.',
+        ? L('✅ Готово! Сюди приходитимуть сповіщення Trenuno: нові повідомлення, програми й меню.')
+        : L('Посилання застаріло. Відкрийте Trenuno → Профіль → «Сповіщення в Telegram» ще раз.'),
     });
   } else if (msg.text === '/stop') {
     await sb(env, `/rest/v1/tg_links?chat_id=eq.${chat}`, {
       method: 'PATCH',
       body: JSON.stringify({ chat_id: null, connected_at: null }),
     });
-    await tg(env, 'sendMessage', { chat_id: chat, text: 'Сповіщення вимкнено. Увімкнути знову можна в Trenuno → Профіль.' });
+    await tg(env, 'sendMessage', { chat_id: chat, text: L('Сповіщення вимкнено. Увімкнути знову можна в Trenuno → Профіль.') });
   } else {
     await tg(env, 'sendMessage', {
       chat_id: chat,
-      text: 'Я надсилаю сповіщення Trenuno. Щоб підключити, відкрийте застосунок → Профіль → «Сповіщення в Telegram».\nВідповідати тренеру можна в самому застосунку: ' + SITE + '/app/',
+      text: L('Я надсилаю сповіщення Trenuno. Щоб підключити, відкрийте застосунок → Профіль → «Сповіщення в Telegram».') + '\n' + L('Відповідати тренеру можна в самому застосунку:') + ' ' + SITE + '/app/',
     });
   }
   return json({ ok: true });
@@ -446,6 +557,7 @@ export async function handleApp(request: Request, env: AppEnv, ctx: ExecutionCon
     if (path === '/api/app/code') return await enterCode(request, env);
     if (path === '/api/app/login-code') return await loginCode(request, env);
     if (path === '/api/app/notify') return await notify(request, env, ctx);
+    if (path === '/api/app/food-kcal') return await foodKcal(request, env);
     return fail('Не знайдено.', 404);
   } catch (e) {
     console.error('app api:', e);

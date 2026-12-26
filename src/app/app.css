@@ -104,6 +104,10 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .auth { max-width: 460px; margin: 0 auto; padding: 28px 16px 40px; }
 .auth-brand { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
 .auth-brand img { border-radius: 14px; }
+.auth-brand .lang-switch { margin-left: auto; align-self: flex-start; }
+.lang-switch { display: inline-flex; border: 1px solid var(--line, #e2e8f0); border-radius: 999px; overflow: hidden; flex-shrink: 0; }
+.lang-switch button { border: 0; background: transparent; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; color: var(--mut, #64748b); cursor: pointer; }
+.lang-switch button.on { background: #0d9488; color: #fff; }
 .auth-brand b { display: block; font-size: 24px; font-weight: 800; }
 .auth-brand span { color: var(--mut); font-size: 14px; }
 .auth h1 { font-size: 24px; }
@@ -213,3 +217,16 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .w-row .thumb { width: 44px; height: 44px; }
 .plans-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
 .plans-hd .sec { margin: 0; }
+
+.consent { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--mut); line-height: 1.4; }
+.consent input { width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; accent-color: var(--teal); }
+.consent a { color: var(--teal); }
+/* Калорії по фото */
+.kcal-btn { margin: 6px 0; }
+.kcal-box { background: var(--teal-bg); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
+.kcal-box .kcal-sum { color: var(--ink); text-align: left; padding: 0; }
+.kcal-box .kcal-sum b { font-size: 18px; }
+.kcal-box .row > .link.small { white-space: nowrap; flex-shrink: 0; align-self: flex-start; }
+.kcal-box .kcal-sum { flex: 1; min-width: 0; }
+.kcal-dishes { margin: 6px 0 2px; padding-left: 0; }
+.kcal-dishes li { padding: 2px 0; }
