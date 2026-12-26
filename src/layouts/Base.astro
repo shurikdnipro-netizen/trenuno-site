@@ -48,6 +48,7 @@ const switches = (['uk', 'ru', 'en'] as Lang[]).filter((l) => l !== lang).map((l
           <span>{BRAND}</span>
         </a>
         <span class="langs">{switches.map((s) => <a href={s.href} class="lang" hreflang={s.l} title={s.title}>{s.text}</a>)}</span>
+        {!en && <a href="/app/" class="login">{ru ? 'Войти' : 'Увійти'}</a>}
         {ru ? (
           <nav>
             <a href="/demo/?mode=trainer" class="hide-s">Демо</a>
@@ -164,10 +165,13 @@ const switches = (['uk', 'ru', 'en'] as Lang[]).filter((l) => l !== lang).map((l
   nav a:hover { color: var(--acc); }
   nav a.lang { font-weight: 600; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; }
   nav a.lang + a.lang { margin-left: -10px; }
+  .login { order: 3; color: var(--acc); font-weight: 600; font-size: 15px; text-decoration: none; border: 1.5px solid var(--acc); border-radius: 10px; padding: 6px 12px; }
+  .login:hover { background: var(--acc2); }
+  .top nav { order: 2; }
   .langs { display: flex; gap: 6px; margin-right: auto; }
   .langs a.lang { font-weight: 600; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink); text-decoration: none; }
   .langs a.lang:hover { color: var(--acc); }
-  @media (max-width: 520px) { nav .hide-s { display: none; } nav { gap: 12px; } .langs a.lang { padding: 2px 6px; font-size: 12px; } nav .btn.small { padding: 7px 11px; font-size: 13px; } }
+  @media (max-width: 520px) { .login { order: 1; padding: 5px 10px; font-size: 14px; } nav .hide-s { display: none; } nav { gap: 12px; } .langs a.lang { padding: 2px 6px; font-size: 12px; } nav .btn.small { padding: 7px 11px; font-size: 13px; } }
   html { scroll-padding-top: 80px; }
   .btn {
     display: inline-block; background: var(--hot); color: #fff !important; text-decoration: none;
