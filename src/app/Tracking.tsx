@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { dayLabel, errText, notify, sb, timeLabel, today, uploadPhoto, type FoodLog, type Weight } from './lib';
 import { Empty, Icon, Photo, PhotoPick, Sheet, Spinner, toast, WeightChart } from './ui';
+import { locale, t } from './i18n';
 
 export const MEAL_TYPES = ['Сніданок', 'Перекус', 'Обід', 'Вечеря'];
 
@@ -29,14 +30,14 @@ export function AddFood(props: { clientId: string; file?: File; onClose: () => v
   }, [file]);
 
   async function save() {
-    if (!file) return toast('Додайте фото тарілки.');
+    if (!file) return toast(t("Додайте фото тарілки."));
     setBusy(true);
     try {
       const photo_path = await uploadPhoto(props.clientId, 'food', file);
       const { data, error } = await sb.from('food_logs').insert({ client_id: props.clientId, meal, note: note.trim(), photo_path }).select().single();
       if (error) throw error;
       notify('food', data.id);
-      toast('Фото надіслано фахівцю');
+      toast(t("Фото надіслано фахівцю"));
       props.onSaved();
     } catch (e) {
       toast(errText(e));
@@ -46,20 +47,20 @@ export function AddFood(props: { clientId: string; file?: File; onClose: () => v
   }
 
   return (
-    <Sheet title="Фото тарілки" onClose={props.onClose}>
+    <Sheet title={t("Фото тарілки")} onClose={props.onClose}>
       <div class="form">
-        {preview ? <img src={preview} class="preview" alt="Фото тарілки" /> : null}
-        <PhotoPick class="btn ghost wide" label={file ? 'Інше фото' : 'Зробити або вибрати фото'} onPick={setFile} />
+        {preview ? <img src={preview} class="preview" alt={t("Фото тарілки")} /> : null}
+        <PhotoPick class="btn ghost wide" label={file ? t("Інше фото") : t("Зробити або вибрати фото")} onPick={setFile} />
         <div class="chips">
-          {MEAL_TYPES.map((t) => (
-            <button class={'chip' + (t === meal ? ' on' : '')} onClick={() => setMeal(t)}>
-              {t}
+          {MEAL_TYPES.map((m) => (
+            <button class={'chip' + (m === meal ? ' on' : '')} onClick={() => setMeal(m)}>
+              {t(m)}
             </button>
           ))}
         </div>
-        <input placeholder="Коментар (необов'язково)" value={note} onInput={(e) => setNote((e.target as HTMLInputElement).value)} />
+        <input placeholder={t("Коментар (необов'язково)")} value={note} onInput={(e) => setNote((e.target as HTMLInputElement).value)} />
         <button class="btn" disabled={busy || !file} onClick={save}>
-          {busy ? 'Надсилаємо…' : 'Надіслати'}
+          {busy ? t("Надсилаємо…") : t("Надіслати")}
         </button>
       </div>
     </Sheet>
@@ -80,7 +81,7 @@ export function FoodList(props: { clientId: string; asSpecialist: boolean; reloa
   }, [props.clientId, props.reload, n]);
   if (!items) return <Spinner />;
   if (!items.length)
-    return <Empty icon="🍽">{props.asSpecialist ? 'Клієнт ще не надсилав фото тарілок.' : 'Тут будуть ваші фото тарілок. Фахівець бачить їх і коментує.'}</Empty>;
+    return <Empty icon="🍽">{props.asSpecialist ? t("Клієнт ще не надсилав фото тарілок.") : t("Тут будуть ваші фото тарілок. Фахівець бачить їх і коментує.")}</Empty>;
   let last = '';
   return (
     <div class="food-list">
@@ -111,24 +112,24 @@ function FoodCard(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => v
     props.onChanged();
   }
   async function remove() {
-    if (!confirm('Видалити це фото?')) return;
+    if (!confirm(t("Видалити це фото?"))) return;
     const { error } = await sb.from('food_logs').delete().eq('id', f.id);
     if (error) toast(errText(error));
     else props.onChanged();
   }
   return (
     <div class="food-card">
-      <Photo path={f.photo_path} class="food-photo" alt={f.meal} />
+      <Photo path={f.photo_path} class="food-photo" alt={t(f.meal)} />
       <div class="food-body">
         <div class="row between">
-          <b>{f.meal || 'Прийом їжі'}</b>
+          <b>{f.meal ? t(f.meal) : t("Прийом їжі")}</b>
           <span class="muted small">{timeLabel(f.created_at)}</span>
         </div>
         {f.note && <p>{f.note}</p>}
         {props.asSpecialist ? (
           edit ? (
             <div class="row">
-              <input class="grow" value={c} placeholder="Ваш коментар" onInput={(e) => setC((e.target as HTMLInputElement).value)} autoFocus />
+              <input class="grow" value={c} placeholder={t("Ваш коментар")} onInput={(e) => setC((e.target as HTMLInputElement).value)} autoFocus />
               <button class="btn small" onClick={saveComment}>
                 OK
               </button>
@@ -139,7 +140,7 @@ function FoodCard(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => v
             </p>
           ) : (
             <div class="row">
-              {['👍 Супер!', '👌 Добре', 'Додай овочів 🥦', 'Більше білка 🍗'].map((q) => (
+              {[t("👍 Супер!"), t("👌 Добре"), t("Додай овочів 🥦"), t("Більше білка 🍗")].map((q) => (
                 <button
                   class="chip small"
                   onClick={async () => {
@@ -153,7 +154,7 @@ function FoodCard(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => v
                 </button>
               ))}
               <button class="chip small" onClick={() => setEdit(true)}>
-                ✏️ Свій
+                {t("✏️ Свій")}
               </button>
             </div>
           )
@@ -161,7 +162,7 @@ function FoodCard(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => v
           <>
             {f.comment && <p class="comment">💬 {f.comment}</p>}
             <button class="link small" onClick={remove}>
-              Видалити
+              {t("Видалити")}
             </button>
           </>
         )}
@@ -177,14 +178,14 @@ export function AddWeight(props: { clientId: string; onClose: () => void; onSave
   const [busy, setBusy] = useState(false);
   async function save() {
     const v = Number(kg.replace(',', '.'));
-    if (!(v > 20 && v < 400)) return toast('Вкажіть вагу в кілограмах, наприклад 64,5');
+    if (!(v > 20 && v < 400)) return toast(t("Вкажіть вагу в кілограмах, наприклад 64,5"));
     setBusy(true);
     try {
       const photo_path = file ? await uploadPhoto(props.clientId, 'weight', file) : null;
       const { data, error } = await sb.from('weights').insert({ client_id: props.clientId, kg: v, day: today(), photo_path }).select().single();
       if (error) throw error;
       notify('weight', data.id);
-      toast('Вагу записано');
+      toast(t("Вагу записано"));
       props.onSaved();
     } catch (e) {
       toast(errText(e));
@@ -193,15 +194,15 @@ export function AddWeight(props: { clientId: string; onClose: () => void; onSave
     }
   }
   return (
-    <Sheet title="Записати вагу" onClose={props.onClose}>
+    <Sheet title={t("Записати вагу")} onClose={props.onClose}>
       <div class="form">
         <label>
-          Вага, кг
+          {t("Вага, кг")}
           <input class="big-input" inputMode="decimal" value={kg} placeholder="64,5" onInput={(e) => setKg((e.target as HTMLInputElement).value)} autoFocus />
         </label>
-        <PhotoPick class="btn ghost wide" label={file ? '✓ Фото ваг додано' : 'Додати фото ваг (необов\'язково)'} onPick={setFile} />
+        <PhotoPick class="btn ghost wide" label={file ? t("✓ Фото ваг додано") : t("Додати фото ваг (необов'язково)")} onPick={setFile} />
         <button class="btn" disabled={busy} onClick={save}>
-          {busy ? 'Зберігаємо…' : 'Зберегти'}
+          {busy ? t("Зберігаємо…") : t("Зберегти")}
         </button>
       </div>
     </Sheet>
@@ -228,41 +229,41 @@ export function WeightPanel(props: { clientId: string; asSpecialist: boolean; re
     <div class="weights">
       {!props.asSpecialist && (
         <button class="btn wide" onClick={() => setAdding(true)}>
-          <Icon n="scale" /> Записати вагу
+          <Icon n="scale" /> {t("Записати вагу")}
         </button>
       )}
       {lastW ? (
         <div class="card">
           <div class="row between">
             <div>
-              <div class="big-num">{lastW.kg} кг</div>
+              <div class="big-num">{lastW.kg} {t("кг")}</div>
               <div class="muted small">{dayLabel(lastW.day)}</div>
             </div>
             {items.length > 1 && (
               <div class={'delta ' + (diff < 0 ? 'down' : diff > 0 ? 'up' : '')}>
                 {diff > 0 ? '+' : ''}
-                {diff} кг
-                <div class="muted small">з {new Date(first.day + 'T12:00').toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' })}</div>
+                {diff} {t("кг")}
+                <div class="muted small">{t("з {date}", { date: new Date(first.day + 'T12:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) })}</div>
               </div>
             )}
           </div>
           <WeightChart points={items.map((w) => ({ day: w.created_at, kg: Number(w.kg) }))} />
         </div>
       ) : (
-        <Empty icon="⚖️">{props.asSpecialist ? 'Клієнт ще не записував вагу.' : 'Записуйте вагу раз на кілька днів, вранці натщесерце.'}</Empty>
+        <Empty icon="⚖️">{props.asSpecialist ? t("Клієнт ще не записував вагу.") : t("Записуйте вагу раз на кілька днів, вранці натщесерце.")}</Empty>
       )}
       <div class="w-list">
         {items.map((w) => (
           <div class="w-row">
             <span>{dayLabel(w.day)}</span>
-            <b>{w.kg} кг</b>
-            {w.photo_path ? <Photo path={w.photo_path} class="thumb" alt="Фото ваг" /> : <span />}
+            <b>{w.kg} {t("кг")}</b>
+            {w.photo_path ? <Photo path={w.photo_path} class="thumb" alt={t("Фото ваг")} /> : <span />}
             {!props.asSpecialist && (
               <button
                 class="icon-btn"
-                aria-label="Видалити"
+                aria-label={t("Видалити")}
                 onClick={async () => {
-                  if (!confirm('Видалити цей запис?')) return;
+                  if (!confirm(t("Видалити цей запис?"))) return;
                   await sb.from('weights').delete().eq('id', w.id);
                   setN(n + 1);
                 }}

@@ -6,6 +6,7 @@ import { Client } from './Client';
 import { initSupabase, registerSW, sb, type Profile } from './lib';
 import { Specialist } from './Specialist';
 import { BigPhoto, Spinner, Toasts } from './ui';
+import { lang, t } from './i18n';
 
 type State = { kind: 'loading' } | { kind: 'not-ready' } | { kind: 'error'; msg: string } | { kind: 'auth' } | { kind: 'in'; me: Profile };
 
@@ -32,6 +33,8 @@ function App() {
         await sb.rpc('accept_invite', { p_code: joinCode });
         history.replaceState(null, '', '/app/');
       }
+      // Мова потрібна серверу для сповіщень і Telegram.
+      if (data.session.user.user_metadata?.lang !== lang) sb.auth.updateUser({ data: { lang } }).catch(() => {});
       setSt({ kind: 'in', me: me as Profile });
     } catch (e) {
       console.error(e);
@@ -65,17 +68,17 @@ function App() {
     body = (
       <div class="boot">
         <img src="/app/icon-192.png" width="64" height="64" alt="" />
-        <h1>Trenuno бета</h1>
-        <p class="muted">Ми саме налаштовуємо застосунок. Зазирніть трохи пізніше.</p>
+        <h1>{t("Trenuno бета")}</h1>
+        <p class="muted">{t("Ми саме налаштовуємо застосунок. Зазирніть трохи пізніше.")}</p>
       </div>
     );
   else if (st.kind === 'error')
     body = (
       <div class="boot">
-        <h1>Не вдалося завантажити</h1>
-        <p class="muted">Перевірте інтернет і спробуйте ще раз.</p>
+        <h1>{t("Не вдалося завантажити")}</h1>
+        <p class="muted">{t("Перевірте інтернет і спробуйте ще раз.")}</p>
         <button class="btn" onClick={() => location.reload()}>
-          Спробувати ще раз
+          {t("Спробувати ще раз")}
         </button>
         <p class="muted small">{st.msg}</p>
       </div>
