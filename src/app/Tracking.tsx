@@ -1,6 +1,6 @@
 // Щоденник клієнта: фото тарілок (з коментарями фахівця) і вага.
 import { useEffect, useState } from 'preact/hooks';
-import { dayLabel, errText, notify, sb, timeLabel, today, uploadPhoto, type FoodLog, type Weight } from './lib';
+import { api, dayLabel, errText, notify, sb, timeLabel, today, uploadPhoto, type FoodKcal, type FoodLog, type Weight } from './lib';
 import { Empty, Icon, Photo, PhotoPick, Sheet, Spinner, toast, WeightChart } from './ui';
 import { locale, t } from './i18n';
 
@@ -126,6 +126,7 @@ function FoodCard(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => v
           <span class="muted small">{timeLabel(f.created_at)}</span>
         </div>
         {f.note && <p>{f.note}</p>}
+        <KcalBlock f={f} asSpecialist={props.asSpecialist} onChanged={props.onChanged} />
         {props.asSpecialist ? (
           edit ? (
             <div class="row">
@@ -167,6 +168,77 @@ function FoodCard(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => v
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// ---------- Калорії по фото: рахуємо лише за натисканням ----------
+function KcalBlock(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => void }) {
+  const [k, setK] = useState<FoodKcal | null>(props.f.kcal);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  if (!props.f.photo_path) return null;
+  if (!k)
+    return (
+      <button
+        class="btn small ghost kcal-btn"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const r = await api<{ kcal: FoodKcal }>('food-kcal', { id: props.f.id });
+            setK(r.kcal);
+          } catch (e) {
+            toast(errText(e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? t("Рахуємо… (до 20 секунд)") : t("🔢 Порахувати калорії")}
+      </button>
+    );
+  const tot = k.total;
+  return (
+    <div class="kcal-box">
+      <div class="row between">
+        <button class="link kcal-sum" onClick={() => setOpen(!open)}>
+          ≈ <b>{tot.kcal}</b> {t("ккал")}
+          {tot.protein != null && !k.edited && (
+            <span class="muted small"> · {t("Б {p} · Ж {f} · В {c}", { p: tot.protein, f: tot.fat ?? 0, c: tot.carbs ?? 0 })}</span>
+          )}
+          {k.dishes?.length > 0 && <span class="muted small"> {open ? '▴' : '▾'}</span>}
+        </button>
+        {props.asSpecialist && (
+          <button
+            class="link small"
+            onClick={async () => {
+              const v = prompt(t("Скільки калорій насправді?"), String(tot.kcal));
+              if (v == null) return;
+              const n = Math.round(Number(v.replace(',', '.')));
+              if (!Number.isFinite(n) || n < 0 || n > 10000) return toast(t("Перевірте число"));
+              const { error } = await sb.rpc('set_food_kcal', { p_id: props.f.id, p_kcal: n });
+              if (error) return toast(errText(error));
+              setK({ ...k, total: { ...tot, kcal: n }, edited: true });
+              props.onChanged();
+            }}
+          >
+            {t("✏️ Виправити")}
+          </button>
+        )}
+      </div>
+      {k.edited && <div class="muted small">{t("Виправлено фахівцем")}</div>}
+      {open && (
+        <ul class="plain small kcal-dishes">
+          {k.dishes.map((d) => (
+            <li>
+              {d.name} · {d.grams} {t("г")} · {d.kcal} {t("ккал")}
+            </li>
+          ))}
+          {k.note && <li class="muted">💡 {k.note}</li>}
+        </ul>
+      )}
+      {!k.edited && <div class="muted small">{t("Орієнтовно, за фото. Фахівець може виправити.")}</div>}
     </div>
   );
 }

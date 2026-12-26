@@ -221,3 +221,12 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .consent { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--mut); line-height: 1.4; }
 .consent input { width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; accent-color: var(--teal); }
 .consent a { color: var(--teal); }
+/* Калорії по фото */
+.kcal-btn { margin: 6px 0; }
+.kcal-box { background: var(--teal-bg); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
+.kcal-box .kcal-sum { color: var(--ink); text-align: left; padding: 0; }
+.kcal-box .kcal-sum b { font-size: 18px; }
+.kcal-box .row > .link.small { white-space: nowrap; flex-shrink: 0; align-self: flex-start; }
+.kcal-box .kcal-sum { flex: 1; min-width: 0; }
+.kcal-dishes { margin: 6px 0 2px; padding-left: 0; }
+.kcal-dishes li { padding: 2px 0; }

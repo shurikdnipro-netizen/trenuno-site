@@ -19,7 +19,10 @@
   "vars": {
     "CLAUDE_MODEL": "claude-opus-5-5",
     "DAILY_PER_VISITOR": "3",
-    "DAILY_TOTAL": "50"
+    "DAILY_TOTAL": "50",
+    // Калорії по фото в застосунку /app/: скільки тарілок на клієнта за добу і на всіх разом.
+    "APP_KCAL_PER_CLIENT": "3",
+    "APP_KCAL_TOTAL": "150"
   },
   "observability": { "enabled": true }
 }

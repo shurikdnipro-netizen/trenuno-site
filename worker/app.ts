@@ -8,17 +8,23 @@
 //   SUPABASE_SECRET_KEY   secret key (sb_secret_...) — лише тут, ніколи не на сайті
 //   TELEGRAM_BOT_TOKEN    токен бота від @BotFather (необов'язково)
 import { asLang, translate, type Lang } from '../src/app/i18n-core';
+import { Anthropic, analyzeFood, type KcalMedia } from './kcal';
 import { generateVapidKeys, sendPush, type PushSub, type VapidKeys } from './webpush';
 
 export interface AppEnv {
   LIMITER: DurableObjectNamespace<{
     reserve(day: string, who: string, perVisitor: number, total: number):
       { ok: true; left: number } | { ok: false; reason: 'visitor' | 'total' };
+    release(day: string, who: string): void;
   }>;
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
   SUPABASE_SECRET_KEY?: string;
   TELEGRAM_BOT_TOKEN?: string;
+  ANTHROPIC_API_KEY?: string;
+  CLAUDE_MODEL?: string;
+  APP_KCAL_PER_CLIENT?: string; // підрахунків калорій на одного клієнта за добу (фото тарілок — без ліміту)
+  APP_KCAL_TOTAL?: string; // підрахунків на весь застосунок за добу (захист бюджету)
 }
 
 const SITE = 'https://trenuno.com';
@@ -399,6 +405,79 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
   return json({ ok: true });
 }
 
+// ---------- /api/app/food-kcal: калорії по фото тарілки (лише за натисканням кнопки) ----------
+function toBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function foodKcal(request: Request, env: AppEnv): Promise<Response> {
+  const me = await currentUser(request, env);
+  if (!me) return fail('Увійдіть ще раз.', 401);
+  const b = (await request.json().catch(() => ({}))) as { id?: string; lang?: string };
+  const id = String(b.id || '');
+  if (!/^[0-9a-f-]{36}$/.test(id)) return fail('Немає id.');
+  const f = (await sbJson<{ client_id: string; photo_path: string | null; kcal: unknown }[]>(
+    env,
+    `/rest/v1/food_logs?id=eq.${id}&select=client_id,photo_path,kcal`,
+  ))[0];
+  if (!f) return fail('Немає доступу.', 403);
+  if (f.client_id !== me.id) {
+    const l = await sbJson<unknown[]>(env, `/rest/v1/links?client_id=eq.${f.client_id}&specialist_id=eq.${me.id}&select=id`);
+    if (!l.length) return fail('Немає доступу.', 403);
+  }
+  if (f.kcal) return json({ kcal: f.kcal }); // уже пораховано — вдруге не платимо
+  if (!f.photo_path) return fail('Немає фото.');
+  if (!env.ANTHROPIC_API_KEY) return json({ error: 'Підрахунок калорій ще налаштовується. Спробуйте пізніше.', code: 'not_configured' }, 503);
+
+  const day = new Date().toISOString().slice(0, 10);
+  const limiter = env.LIMITER.get(env.LIMITER.idFromName('app-kcal'));
+  const perClient = Number(env.APP_KCAL_PER_CLIENT) || 3;
+  const total = Number(env.APP_KCAL_TOTAL) || 150;
+  const slot = await limiter.reserve(day, f.client_id, perClient, total);
+  if (!slot.ok) {
+    return json({ error: slot.reason === 'visitor' ? 'На сьогодні ліміт підрахунків калорій вичерпано. Він оновиться завтра, а фото тарілок можна надсилати й далі.' : 'Сьогодні вже дуже багато підрахунків. Спробуйте завтра.', code: 'limit' }, 429);
+  }
+  const release = async () => {
+    await limiter.release(day, f.client_id);
+  };
+
+  try {
+    const img = await sb(env, `/storage/v1/object/media/${f.photo_path.split('/').map(encodeURIComponent).join('/')}`);
+    if (!img.ok) throw new Error(`storage ${img.status}`);
+    const type = (img.headers.get('content-type') || 'image/jpeg').split(';')[0];
+    const media: KcalMedia = type === 'image/png' || type === 'image/webp' ? type : 'image/jpeg';
+    const buf = await img.arrayBuffer();
+    if (buf.byteLength > 3_500_000) {
+      await release();
+      return fail('Фото завелике для підрахунку.', 413);
+    }
+    const r = await analyzeFood(env, toBase64(buf), media, b.lang === 'ru' ? 'ru' : 'uk');
+    if (r === 'refusal' || !r.isFood) {
+      await release();
+      return fail('На фото не вдалося розпізнати їжу.', 422);
+    }
+    const kcal = { ...r, by: me.id, at: new Date().toISOString() };
+    await sbJson(env, `/rest/v1/food_logs?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ kcal }) });
+    return json({ kcal });
+  } catch (err) {
+    await release().catch(() => {});
+    if (err instanceof Anthropic.RateLimitError) return fail('Сервіс зараз перевантажений. Спробуйте за хвилину.', 503);
+    if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+      console.error('Ключ Anthropic не працює:', err.message);
+      return json({ error: 'Підрахунок калорій ще налаштовується. Спробуйте пізніше.', code: 'not_configured' }, 503);
+    }
+    if (err instanceof Anthropic.APIError) {
+      console.error(`Claude API ${err.status}:`, err.message);
+      return fail('Підрахунок тимчасово недоступний. Спробуйте пізніше.', 502);
+    }
+    console.error('food-kcal:', err);
+    return fail('Не вдалося порахувати. Спробуйте ще раз.', 500);
+  }
+}
+
 // ---------- Telegram-бот ----------
 async function tg(env: AppEnv, method: string, body: unknown) {
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
@@ -478,6 +557,7 @@ export async function handleApp(request: Request, env: AppEnv, ctx: ExecutionCon
     if (path === '/api/app/code') return await enterCode(request, env);
     if (path === '/api/app/login-code') return await loginCode(request, env);
     if (path === '/api/app/notify') return await notify(request, env, ctx);
+    if (path === '/api/app/food-kcal') return await foodKcal(request, env);
     return fail('Не знайдено.', 404);
   } catch (e) {
     console.error('app api:', e);
