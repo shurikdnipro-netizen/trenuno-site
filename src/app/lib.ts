@@ -75,6 +75,13 @@ export interface FoodLog {
   comment: string;
   commented_by: string | null;
   created_at: string;
+  kcal: FoodKcal | null;
+}
+export interface FoodKcal {
+  dishes: { name: string; grams: number; kcal: number; protein: number; fat: number; carbs: number }[];
+  total: { grams?: number; kcal: number; protein?: number; fat?: number; carbs?: number };
+  note?: string;
+  edited?: boolean;
 }
 export interface Check {
   id: string;

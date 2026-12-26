@@ -96,6 +96,8 @@ create table if not exists public.food_logs (
   created_at timestamptz not null default now()
 );
 create index if not exists food_logs_client_idx on public.food_logs (client_id, created_at);
+-- Калорії по фото (рахує сервер за кнопкою «Порахувати калорії»; фахівець може виправити число).
+alter table public.food_logs add column if not exists kcal jsonb;
 
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
@@ -248,6 +250,18 @@ begin
   if not found then raise exception 'Немає доступу'; end if;
 end $$;
 
+-- Фахівець виправляє пораховані калорії (лише загальне число).
+create or replace function public.set_food_kcal(p_id uuid, p_kcal integer) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_kcal is null or p_kcal < 0 or p_kcal > 10000 then raise exception 'Перевірте число'; end if;
+  update food_logs f
+     set kcal = jsonb_set(jsonb_set(coalesce(f.kcal, '{"total":{}}'::jsonb), '{total,kcal}', to_jsonb(p_kcal)), '{edited}', 'true'::jsonb)
+   where f.id = p_id
+     and exists (select 1 from links l where l.client_id = f.client_id and l.specialist_id = auth.uid());
+  if not found then raise exception 'Немає доступу'; end if;
+end $$;
+
 -- Позначити повідомлення в чаті прочитаними.
 create or replace function public.mark_read(p_link uuid) returns void
 language sql security definer set search_path = public as $$
@@ -370,7 +384,7 @@ create policy food_select on public.food_logs for select to authenticated
   using (can_see_client(client_id));
 drop policy if exists food_insert on public.food_logs;
 create policy food_insert on public.food_logs for insert to authenticated
-  with check (client_id = auth.uid() and comment = '' and commented_by is null);
+  with check (client_id = auth.uid() and comment = '' and commented_by is null and kcal is null);
 drop policy if exists food_update on public.food_logs;
 create policy food_update on public.food_logs for update to authenticated
   using (client_id = auth.uid()) with check (client_id = auth.uid());
@@ -392,9 +406,9 @@ create policy tg_select on public.tg_links for select to authenticated
 revoke insert, update, delete on public.tg_links from authenticated;
 
 grant execute on function public.create_invite(text), public.accept_invite(text),
-  public.comment_food(uuid, text), public.mark_read(uuid) to authenticated;
+  public.comment_food(uuid, text), public.mark_read(uuid), public.set_food_kcal(uuid, integer) to authenticated;
 revoke execute on function public.create_invite(text), public.accept_invite(text),
-  public.comment_food(uuid, text), public.mark_read(uuid) from anon, public;
+  public.comment_food(uuid, text), public.mark_read(uuid), public.set_food_kcal(uuid, integer) from anon, public;
 
 -- ===================== Фото (Storage) =====================
 -- Приватна папка «media». Шлях фото завжди починається з id клієнта: <client_id>/....
