@@ -83,6 +83,19 @@ export interface FoodKcal {
   note?: string;
   edited?: boolean;
 }
+export interface Payment {
+  id: string;
+  link_id: string;
+  amount: number;
+  currency: 'UAH' | 'USD' | 'EUR';
+  due_date: string;
+  title: string;
+  pay_info: string;
+  repeat_monthly: boolean;
+  client_paid_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
 export interface Check {
   id: string;
   plan_id: string;

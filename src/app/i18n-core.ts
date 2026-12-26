@@ -22,3 +22,11 @@ export function translate(lang: Lang, s: string, params?: Record<string, string 
 export function localeOf(lang: Lang): string {
   return lang === 'ru' ? 'ru-RU' : 'uk-UA';
 }
+
+// Сума з валютою: «1 500 грн», «$50», «€50».
+export function money(amount: number, currency: string, lang: Lang): string {
+  const n = Number(amount).toLocaleString(localeOf(lang), { maximumFractionDigits: 2 });
+  if (currency === 'USD') return `$${n}`;
+  if (currency === 'EUR') return `€${n}`;
+  return `${n} грн`;
+}

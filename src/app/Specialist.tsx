@@ -1,10 +1,11 @@
 // Кабінет фахівця: клієнти, запрошення, картка клієнта (чат, програма, меню, прогрес), стрічка звітів.
 import { useEffect, useState } from 'preact/hooks';
 import { Chat } from './Chat';
-import { errText, firstName, sb, whenLabel, type Check, type FoodLog, type Link, type Plan, type Profile as P, type Weight } from './lib';
+import { errText, firstName, sb, whenLabel, type Check, type FoodLog, type Link, type Payment, type Plan, type Profile as P, type Weight } from './lib';
 import { MealView, PlanEditor, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { FoodList, WeightPanel } from './Tracking';
+import { fmtMoney, payStatus, PaymentsPanel } from './Payments';
 import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
 import { locale, t } from './i18n';
 
@@ -13,6 +14,7 @@ interface ClientRow {
   client: P;
   last?: { body: string; at: string; mine: boolean };
   unread: number;
+  pay?: Payment;
 }
 
 function useClients(me: P, tick: number) {
@@ -23,9 +25,10 @@ function useClients(me: P, tick: number) {
       const ls = (links || []) as Link[];
       if (!ls.length) return setRows([]);
       const ids = ls.map((l) => l.client_id);
-      const [{ data: profs }, { data: msgs }] = await Promise.all([
+      const [{ data: profs }, { data: msgs }, { data: pays }] = await Promise.all([
         sb.from('profiles').select('*').in('id', ids),
         sb.from('messages').select('link_id,sender_id,body,photo_path,created_at,read_at').in('link_id', ls.map((l) => l.id)).order('created_at', { ascending: false }).limit(500),
+        sb.from('payments').select('*').in('link_id', ls.map((l) => l.id)).is('paid_at', null).order('due_date'),
       ]);
       const out = ls.map((link) => {
         const client = (profs || []).find((p) => p.id === link.client_id) as P;
@@ -36,6 +39,10 @@ function useClients(me: P, tick: number) {
           client: client || { id: link.client_id, full_name: t("Клієнт"), role: 'client', spec_mode: 'both' },
           last: l ? { body: l.body || t("📷 Фото"), at: l.created_at, mine: l.sender_id === me.id } : undefined,
           unread: mm.filter((m) => m.sender_id !== me.id && !m.read_at).length,
+          pay: (() => {
+            const mine = ((pays || []) as Payment[]).filter((p) => p.link_id === link.id);
+            return mine.find((p) => p.client_paid_at) || mine[0];
+          })(),
         } as ClientRow;
       });
       out.sort((a, b) => (b.last?.at || b.link.created_at).localeCompare(a.last?.at || a.link.created_at));
@@ -129,7 +136,7 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
       ) : (
         <div class="list">
           {props.rows.map((r) => (
-            <a class="list-row" href={`#client/${r.client.id}/chat`}>
+            <a class="list-row" href={`#client/${r.client.id}/${r.pay && !r.unread && ['marked', 'overdue', 'today'].includes(payStatus(r.pay)) ? 'pay' : 'chat'}`}>
               <Avatar name={r.client.full_name} />
               <div class="grow">
                 <div class="row between">
@@ -137,6 +144,7 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
                   {r.last && <span class="muted small">{whenLabel(r.last.at)}</span>}
                 </div>
                 <div class="muted small one-line">{r.last ? (r.last.mine ? t("Ви: ") : '') + r.last.body : t("Приєднався(-лась) ") + whenLabel(r.link.created_at)}</div>
+                <PayLine p={r.pay} />
               </div>
               {r.unread > 0 && <em class="badge">{r.unread}</em>}
             </a>
@@ -155,6 +163,17 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
       )}
     </div>
   );
+}
+
+// Рядок про оплату в списку клієнтів: лише коли треба щось зробити.
+function PayLine(props: { p?: Payment }) {
+  const p = props.p;
+  if (!p) return null;
+  const s = payStatus(p);
+  if (s === 'marked') return <div class="pay-line marked">💳 {t("Клієнт відмітив оплату {sum}", { sum: fmtMoney(p) })}</div>;
+  if (s === 'overdue') return <div class="pay-line late">💳 {t("Оплата {sum} прострочена", { sum: fmtMoney(p) })}</div>;
+  if (s === 'today') return <div class="pay-line late">💳 {t("Сьогодні оплата {sum}", { sum: fmtMoney(p) })}</div>;
+  return null;
 }
 
 function inviteText(me: P, code: string) {
@@ -312,7 +331,7 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
   const tabs: [string, string][] = [['chat', t("Чат")]];
   if (mode !== 'nutri') tabs.push(['workout', t("Тренування")]);
   if (mode !== 'trainer') tabs.push(['food', t("Харчування")]);
-  tabs.push(['progress', t("Прогрес")]);
+  tabs.push(['progress', t("Прогрес")], ['pay', t("Оплата")]);
   const tab = tabs.some(([k]) => k === props.tab) ? props.tab : 'chat';
   const base = `#client/${row.client.id}/`;
   return (
@@ -327,9 +346,10 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
       </header>
       <nav class="seg">
         {tabs.map(([k, l]) => (
-          <a href={base + k} class={k === tab ? 'on' : ''}>
+          <a href={base + k} class={k === tab ? 'on' : ''} ref={(el) => { if (k === tab) el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
             {l}
             {k === 'chat' && row.unread > 0 && <em>{row.unread}</em>}
+            {k === 'pay' && row.pay && ['marked', 'overdue', 'today'].includes(payStatus(row.pay)) && <em>!</em>}
           </a>
         ))}
       </nav>
@@ -340,6 +360,11 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
           <PlansTab row={row} kind="meal" />
           <h2 class="sec">{t("Фото тарілок")}</h2>
           <FoodList clientId={row.client.id} asSpecialist />
+        </div>
+      )}
+      {tab === 'pay' && (
+        <div class="page">
+          <PaymentsPanel linkId={row.link.id} clientName={row.client.full_name} />
         </div>
       )}
       {tab === 'progress' && (

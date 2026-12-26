@@ -99,6 +99,26 @@ create index if not exists food_logs_client_idx on public.food_logs (client_id, 
 -- Калорії по фото (рахує сервер за кнопкою «Порахувати калорії»; фахівець може виправити число).
 alter table public.food_logs add column if not exists kcal jsonb;
 
+-- Нагадування про оплату: фахівець вказує суму, дату і реквізити; гроші йдуть напряму фахівцю.
+-- Клієнт може відмітити «Я оплатив(-ла)», а «Оплачено» підтверджує фахівець.
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  link_id uuid not null references public.links (id) on delete cascade,
+  amount numeric(12, 2) not null check (amount > 0 and amount < 10000000),
+  currency text not null default 'UAH' check (currency in ('UAH', 'USD', 'EUR')),
+  due_date date not null,
+  title text not null default '' check (length(title) <= 120),
+  pay_info text not null default '' check (length(pay_info) <= 600),
+  repeat_monthly boolean not null default false,
+  client_paid_at timestamptz,
+  paid_at timestamptz,
+  -- які нагадування вже надіслано: 1 — за день, 2 — у день оплати, 3 — фахівцю про прострочення
+  remind_stage smallint not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists payments_link_idx on public.payments (link_id, due_date);
+create index if not exists payments_due_idx on public.payments (due_date) where paid_at is null;
+
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
   id uuid primary key default gen_random_uuid(),
@@ -262,6 +282,54 @@ begin
   if not found then raise exception 'Немає доступу'; end if;
 end $$;
 
+-- Клієнт відмічає «Я оплатив(-ла)». Фахівець отримає сповіщення і підтвердить.
+create or replace function public.client_mark_paid(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update payments p set client_paid_at = coalesce(p.client_paid_at, now())
+   where p.id = p_id and p.paid_at is null
+     and exists (select 1 from links l where l.id = p.link_id and l.client_id = auth.uid());
+  if not found then raise exception 'Немає доступу'; end if;
+end $$;
+
+-- Фахівець підтверджує оплату (або скасовує помилкову відмітку).
+-- Якщо оплата щомісячна, одразу з'являється наступна на місяць пізніше. Повертає її id.
+create or replace function public.confirm_payment(p_id uuid, p_paid boolean default true) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  p payments;
+  nid uuid;
+begin
+  select * into p from payments where id = p_id for update;
+  if p.id is null or not exists (select 1 from links l where l.id = p.link_id and l.specialist_id = auth.uid()) then
+    raise exception 'Немає доступу';
+  end if;
+  if not p_paid then
+    update payments set paid_at = null, client_paid_at = null where id = p_id;
+    return null;
+  end if;
+  if p.paid_at is not null then return null; end if;
+  update payments set paid_at = now() where id = p_id;
+  if p.repeat_monthly and not exists (
+    select 1 from payments where link_id = p.link_id and due_date = (p.due_date + interval '1 month')::date
+  ) then
+    insert into payments (link_id, amount, currency, due_date, title, pay_info, repeat_monthly)
+    values (p.link_id, p.amount, p.currency, (p.due_date + interval '1 month')::date, p.title, p.pay_info, true)
+    returning id into nid;
+  end if;
+  return nid;
+end $$;
+
+-- Якщо фахівець змінив дату оплати, нагадування надсилаються заново.
+create or replace function public.payments_reset_reminders() returns trigger language plpgsql as $$
+begin
+  if new.due_date is distinct from old.due_date then new.remind_stage := 0; end if;
+  return new;
+end $$;
+drop trigger if exists payments_reset on public.payments;
+create trigger payments_reset before update on public.payments
+  for each row execute function public.payments_reset_reminders();
+
 -- Позначити повідомлення в чаті прочитаними.
 create or replace function public.mark_read(p_link uuid) returns void
 language sql security definer set search_path = public as $$
@@ -286,6 +354,7 @@ alter table public.plans enable row level security;
 alter table public.checks enable row level security;
 alter table public.weights enable row level security;
 alter table public.food_logs enable row level security;
+alter table public.payments enable row level security;
 alter table public.push_subs enable row level security;
 alter table public.tg_links enable row level security;
 alter table public.app_secrets enable row level security;
@@ -298,7 +367,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
 grant select, insert, update, delete on public.profiles, public.links, public.invites, public.messages,
-  public.plans, public.checks, public.weights, public.food_logs, public.push_subs, public.tg_links
+  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.push_subs, public.tg_links
   to authenticated;
 grant execute on function public.can_see_client(uuid), public.in_link(uuid), public.is_link_specialist(uuid),
   public.linked_with(uuid) to authenticated;
@@ -394,6 +463,23 @@ create policy food_delete on public.food_logs for delete to authenticated
 revoke update on public.food_logs from authenticated;
 grant update (meal, note) on public.food_logs to authenticated;
 
+-- Оплати: бачать обидва; створює, змінює і видаляє фахівець. Відмітки «оплачено» — лише через функції.
+drop policy if exists payments_select on public.payments;
+create policy payments_select on public.payments for select to authenticated
+  using (in_link(link_id));
+drop policy if exists payments_insert on public.payments;
+create policy payments_insert on public.payments for insert to authenticated
+  with check (is_link_specialist(link_id));
+drop policy if exists payments_update on public.payments;
+create policy payments_update on public.payments for update to authenticated
+  using (is_link_specialist(link_id)) with check (is_link_specialist(link_id));
+drop policy if exists payments_delete on public.payments;
+create policy payments_delete on public.payments for delete to authenticated
+  using (is_link_specialist(link_id));
+revoke insert, update on public.payments from authenticated;
+grant insert (link_id, amount, currency, due_date, title, pay_info, repeat_monthly) on public.payments to authenticated;
+grant update (amount, currency, due_date, title, pay_info, repeat_monthly) on public.payments to authenticated;
+
 -- Push-підписки: лише свої.
 drop policy if exists push_own on public.push_subs;
 create policy push_own on public.push_subs for all to authenticated
@@ -406,9 +492,11 @@ create policy tg_select on public.tg_links for select to authenticated
 revoke insert, update, delete on public.tg_links from authenticated;
 
 grant execute on function public.create_invite(text), public.accept_invite(text),
-  public.comment_food(uuid, text), public.mark_read(uuid), public.set_food_kcal(uuid, integer) to authenticated;
+  public.comment_food(uuid, text), public.mark_read(uuid), public.set_food_kcal(uuid, integer),
+  public.client_mark_paid(uuid), public.confirm_payment(uuid, boolean) to authenticated;
 revoke execute on function public.create_invite(text), public.accept_invite(text),
-  public.comment_food(uuid, text), public.mark_read(uuid), public.set_food_kcal(uuid, integer) from anon, public;
+  public.comment_food(uuid, text), public.mark_read(uuid), public.set_food_kcal(uuid, integer),
+  public.client_mark_paid(uuid), public.confirm_payment(uuid, boolean) from anon, public;
 
 -- ===================== Фото (Storage) =====================
 -- Приватна папка «media». Шлях фото завжди починається з id клієнта: <client_id>/....

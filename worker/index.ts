@@ -4,7 +4,7 @@
 // Ключ ANTHROPIC_API_KEY зберігається як секрет у Cloudflare і ніколи не потрапляє на сайт.
 import { DurableObject } from 'cloudflare:workers';
 import { Anthropic, analyzeFood, type KcalMedia } from './kcal';
-import { handleApp, keepAlive, type AppEnv } from './app';
+import { handleApp, keepAlive, payReminders, type AppEnv } from './app';
 
 interface Env extends Omit<AppEnv, 'LIMITER'> {
   ASSETS: Fetcher;
@@ -143,5 +143,6 @@ export default {
   },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(keepAlive(env as unknown as AppEnv));
+    ctx.waitUntil(payReminders(env as unknown as AppEnv).catch((e) => console.error('pay reminders:', e)));
   },
 } satisfies ExportedHandler<Env>;
