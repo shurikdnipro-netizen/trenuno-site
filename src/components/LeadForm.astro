@@ -1,30 +1,46 @@
 ---
 import { FORM_ACTION } from '../config';
-interface Props { audience: 'trainer' | 'client'; }
-const { audience } = Astro.props;
+interface Props { audience: 'trainer' | 'client'; lang?: 'uk' | 'ru'; }
+const { audience, lang = 'uk' } = Astro.props;
 const isTrainer = audience === 'trainer';
+const ru = lang === 'ru';
+const t = ru ? {
+  who: isTrainer ? 'Тренер (заявка в бету, RU)' : 'Клиент (подбор тренера, RU)',
+  subj: isTrainer ? 'Trenuno RU: новая заявка от тренера' : 'Trenuno RU: заявка на подбор тренера',
+  name: 'Имя', contact: 'Telegram или телефон', ig: 'Instagram (необязательно)', goal: 'Цель',
+  goals: ['Похудеть', 'Набрать мышцы', 'Поддерживать форму', 'Восстановиться после родов', 'Другое'],
+  btn: isTrainer ? 'Отправить заявку' : 'Подобрать тренера',
+  done: 'Спасибо! Мы напишем вам в течение суток.', err: 'Не удалось отправить. Попробуйте ещё раз через минуту.',
+} : {
+  who: isTrainer ? 'Тренер (заявка в бету)' : 'Клієнт (підбір тренера)',
+  subj: isTrainer ? 'Trenuno: нова заявка від тренера' : 'Trenuno: нова заявка на підбір тренера',
+  name: "Ім'я", contact: 'Telegram або телефон', ig: "Instagram (необов'язково)", goal: 'Мета',
+  goals: ['Схуднути', "Набрати м'язи", 'Підтримати форму', 'Відновитися після пологів', 'Інше'],
+  btn: isTrainer ? 'Надіслати заявку' : 'Підібрати тренера',
+  done: 'Дякуємо! Ми напишемо вам протягом доби.', err: 'Не вдалося надіслати. Спробуйте ще раз за хвилину.',
+};
 ---
 <form class="card lead-form" id="zaiavka" method="post" action={FORM_ACTION || undefined} data-endpoint={FORM_ACTION}>
-  <input type="hidden" name="Хто" value={isTrainer ? 'Тренер (заявка в бету)' : 'Клієнт (підбір тренера)'} />
-  <input type="hidden" name="_subject" value={isTrainer ? 'Trenuno: нова заявка від тренера' : 'Trenuno: нова заявка на підбір тренера'} />
+  <input type="hidden" name="Хто" value={t.who} />
+  <input type="hidden" name="_subject" value={t.subj} />
   <input type="hidden" name="_template" value="table" />
   <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
   <div class="grid">
-    <div><label for={`n-${audience}`}>Ім'я</label><input id={`n-${audience}`} name="Ім'я" required autocomplete="name" /></div>
-    <div><label for={`c-${audience}`}>Telegram або телефон</label><input id={`c-${audience}`} name="Контакт" required /></div>
+    <div><label for={`n-${audience}`}>{t.name}</label><input id={`n-${audience}`} name="Ім'я" required autocomplete="name" /></div>
+    <div><label for={`c-${audience}`}>{t.contact}</label><input id={`c-${audience}`} name="Контакт" required /></div>
     {isTrainer ? (
-      <div><label for="ig">Instagram (необов'язково)</label><input id="ig" name="Instagram" placeholder="@nickname" /></div>
+      <div><label for="ig">{t.ig}</label><input id="ig" name="Instagram" placeholder="@nickname" /></div>
     ) : (
-      <div><label for="goal">Мета</label>
+      <div><label for="goal">{t.goal}</label>
         <select id="goal" name="Мета">
-          <option>Схуднути</option><option>Набрати м'язи</option><option>Підтримати форму</option><option>Відновитися після пологів</option><option>Інше</option>
+          {t.goals.map((g) => <option>{g}</option>)}
         </select>
       </div>
     )}
   </div>
-  <p style="margin-bottom:0"><button class="btn" type="submit">{isTrainer ? 'Надіслати заявку' : 'Підібрати тренера'}</button></p>
-  <p class="done muted" hidden>Дякуємо! Ми напишемо вам протягом доби.</p>
-  <p class="err" hidden style="color:var(--acc)">Не вдалося надіслати. Спробуйте ще раз за хвилину.</p>
+  <p style="margin-bottom:0"><button class="btn" type="submit">{t.btn}</button></p>
+  <p class="done muted" hidden>{t.done}</p>
+  <p class="err" hidden style="color:var(--acc)">{t.err}</p>
 </form>
 <script>
   // Надсилає заявку на пошту через FormSubmit без перезавантаження сторінки.
@@ -46,7 +62,8 @@ const isTrainer = audience === 'trainer';
         done.hidden = false; f.reset();
       } catch (ex) {
         console.error('Форма не надіслана:', ex);
-        err.textContent = 'Не вдалося надіслати: ' + ((ex as Error).message || 'помилка мережі') + '. Напишіть нам на hello@trenuno.com.';
+        const ru = document.documentElement.lang === 'ru';
+        err.textContent = (ru ? 'Не удалось отправить: ' : 'Не вдалося надіслати: ') + ((ex as Error).message || (ru ? 'ошибка сети' : 'помилка мережі')) + (ru ? '. Напишите нам на hello@trenuno.com.' : '. Напишіть нам на hello@trenuno.com.');
         err.hidden = false;
       }
       finally { btn.disabled = false; }

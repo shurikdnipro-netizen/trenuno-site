@@ -3,7 +3,7 @@ import Base from '../../../layouts/Base.astro';
 const posts = (Object.values(import.meta.glob('./*.astro', { eager: true })) as any[])
   .filter((p) => p.meta).sort((a, b) => b.meta.date.localeCompare(a.meta.date));
 ---
-<Base lang="en" alt="/statti/" title="Trenuno blog: online coaching, training and nutrition" description="Practical guides for online fitness and nutrition coaches: client onboarding, check-ins, programs, meal plans and growing a coaching business.">
+<Base lang="en" title="Trenuno blog: online coaching, training and nutrition" description="Practical guides for online fitness and nutrition coaches: client onboarding, check-ins, programs, meal plans and growing a coaching business.">
   <section class="wrap narrow">
     <h1>Blog</h1>
     {posts.map((p) => (

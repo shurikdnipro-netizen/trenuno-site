@@ -1,0 +1,52 @@
+---
+import Base, { BRAND } from '../../layouts/Base.astro';
+const posts = (Object.values(import.meta.glob('./stati/*.astro', { eager: true })) as any[])
+  .filter((p) => p.meta).sort((a, b) => b.meta.date.localeCompare(a.meta.date)).slice(0, 5);
+---
+<Base lang="ru" title={`${BRAND}: онлайн-тренеры и нутрициологи в одном приложении`} description="Найдите онлайн-тренера или нутрициолога и бесплатно посчитайте норму калорий. Для тренеров: программы, питание и оплата от клиентов в одном приложении на русском и украинском.">
+  <section class="hero wrap">
+    <h1>Тренировки и питание с живым тренером, в телефоне</h1>
+    <p class="lead">{BRAND} объединяет онлайн-тренеров и нутрициологов с людьми, которые хотят результата. Программа, меню и поддержка каждую неделю в одном приложении. Интерфейс на русском и украинском.</p>
+    <p style="display:flex;gap:12px;flex-wrap:wrap">
+      <a class="btn" href="/ru/podbor-trenera/">Ищу тренера</a>
+      <a class="btn ghost" href="/ru/dlya-trenerov/">Я тренер или нутрициолог</a>
+    </p>
+  </section>
+
+  <section class="wrap">
+    <div class="cta" style="margin-top:0">
+      <h2 style="margin-top:0">Попробуйте {BRAND} прямо сейчас</h2>
+      <p class="muted">Живое демо в браузере, без регистрации. Язык переключается в настройках демо (РУС).</p>
+      <p style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:0">
+        <a class="btn" href="/demo/?mode=trainer">Демо для тренера</a>
+        <a class="btn" href="/demo/?mode=nutri">Демо для нутрициолога</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="grid">
+      <a class="card" href="/ru/dlya-trenerov/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">Для тренеров</h3>
+        <p class="muted">Программы, план питания с КБЖУ и оплата от клиентов вместо Excel, Word и десятка чатов.</p>
+        <span style="color:var(--acc)">3 месяца бесплатно →</span>
+      </a>
+      <a class="card" href="/ru/podbor-trenera/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">Подбор тренера</h3>
+        <p class="muted">Расскажите о своей цели, и мы порекомендуем тренера или нутрициолога, который работает онлайн.</p>
+        <span style="color:var(--acc)">Оставить заявку →</span>
+      </a>
+      <a class="card" href="/ru/kalkulyator-kalorij/" style="text-decoration:none;color:inherit">
+        <h3 style="margin-top:0">Калькулятор калорий</h3>
+        <p class="muted">Сколько калорий и белка нужно в день, чтобы похудеть или набрать мышцы. Бесплатно, за 30 секунд.</p>
+        <span style="color:var(--acc)">Посчитать →</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Полезно почитать</h2>
+    <ul>{posts.map((p) => <li><a href={p.url.replace(/\/*$/, '/')}>{p.meta.title}</a></li>)}</ul>
+    <p><a href="/ru/stati/">Все статьи →</a></p>
+  </section>
+</Base>

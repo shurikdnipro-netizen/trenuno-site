@@ -1,10 +1,25 @@
 ---
 // Один заклик у кінці статті чи інструмента. Аудиторія: 'trainer' або 'client'.
 import { TRAINER_FORM_URL, CLIENT_FORM_URL } from '../config';
-interface Props { audience: 'trainer' | 'client'; lang?: 'uk' | 'en'; }
+interface Props { audience: 'trainer' | 'client'; lang?: 'uk' | 'ru' | 'en'; }
 const { audience, lang = 'uk' } = Astro.props;
 ---
-{lang === 'en' ? (
+{lang === 'ru' ? (
+  audience === 'trainer' ? (
+    <aside class="cta">
+      <h3>Ведите клиентов в Trenuno: 3 месяца бесплатно</h3>
+      <p>Программы тренировок, план питания с подсчётом КБЖУ и оплата от клиентов в одном приложении, на русском и украинском. Мы набираем первых тренеров в бету.</p>
+      <a class="btn" href="/ru/dlya-trenerov/#zaiavka">Хочу в бету</a>
+      <a class="btn ghost" href="/ru/dlya-trenerov/" style="margin-left:8px">Подробнее</a>
+    </aside>
+  ) : (
+    <aside class="cta">
+      <h3>Хотите план от живого тренера?</h3>
+      <p>Калькулятор даёт среднюю цифру. Тренер составит план под ваш график, вкусы и здоровье и будет на связи каждую неделю. Оставьте заявку, и мы подберём тренера.</p>
+      <a class="btn" href="/ru/podbor-trenera/#zaiavka">Подобрать тренера</a>
+    </aside>
+  )
+) : lang === 'en' ? (
   audience === 'trainer' ? (
     <aside class="cta">
       <h3>Run your online coaching in one app</h3>

@@ -4,7 +4,7 @@ import WaitlistForm from '../../components/WaitlistForm.astro';
 const posts = (Object.values(import.meta.glob('./blog/*.astro', { eager: true })) as any[])
   .filter((p) => p.meta).sort((a, b) => b.meta.date.localeCompare(a.meta.date)).slice(0, 5);
 ---
-<Base lang="en" alt="/" title="Trenuno: training and nutrition with a real coach, in one app" description="Trenuno brings online fitness and nutrition coaching into one app: workout programs, meal plans with macros, client check-ins and payments. Free calorie calculator.">
+<Base lang="en" title="Trenuno: training and nutrition with a real coach, in one app" description="Trenuno brings online fitness and nutrition coaching into one app: workout programs, meal plans with macros, client check-ins and payments. Free calorie calculator.">
   <section class="hero wrap">
     <h1>Training and nutrition with a real coach, on your phone</h1>
     <p class="lead">Trenuno is an app for online fitness and nutrition coaches and their clients. Workout programs, meal plans, check-ins and payments live in one place instead of ten chats.</p>
@@ -12,7 +12,7 @@ const posts = (Object.values(import.meta.glob('./blog/*.astro', { eager: true })
       <a class="btn" href="/en/for-coaches/">I'm a coach</a>
       <a class="btn ghost" href="/en/calorie-calculator/">Calculate my calories</a>
     </p>
-    <p class="muted" style="font-size:15px">Trenuno is in beta in Ukraine right now, and the app is in Ukrainian. The English version is coming next: join the waitlist below and we'll let you know when it opens.</p>
+    <p class="muted" style="font-size:15px">Trenuno is in beta in Ukraine right now, and the app is available in Ukrainian and Russian. The English version is coming next: join the waitlist below and we'll let you know when it opens.</p>
   </section>
 
   <section class="wrap">

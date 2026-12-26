@@ -2,20 +2,23 @@
 // Каркас статті: заголовок, мітка аудиторії, один заклик у кінці, розмітка для Google.
 import Base from './Base.astro';
 import Cta from '../components/Cta.astro';
+import type { Lang } from '../i18n';
 interface Props {
   meta: { title: string; description: string; date: string };
   audience: 'trainer' | 'client';
   minutes: number;
-  lang?: 'uk' | 'en';
-  alt?: string;
+  lang?: Lang;
 }
-const { meta, audience, minutes, lang = 'uk', alt } = Astro.props;
-const en = lang === 'en';
-const label = en ? (audience === 'trainer' ? 'For coaches' : 'Fitness & nutrition') : (audience === 'trainer' ? 'Для тренерів' : 'Харчування і тренування');
+const { meta, audience, minutes, lang = 'uk' } = Astro.props;
+const L = {
+  uk: [audience === 'trainer' ? 'Для тренерів' : 'Харчування і тренування', 'хв читання'],
+  ru: [audience === 'trainer' ? 'Для тренеров' : 'Питание и тренировки', 'мин чтения'],
+  en: [audience === 'trainer' ? 'For coaches' : 'Fitness & nutrition', 'min read'],
+}[lang];
 ---
-<Base title={meta.title} description={meta.description} type="article" lang={lang} alt={alt}>
+<Base title={meta.title} description={meta.description} type="article" lang={lang}>
   <article class="wrap narrow">
-    <p class="muted" style="margin-bottom:0">{label} · {minutes} {en ? 'min read' : 'хв читання'}</p>
+    <p class="muted" style="margin-bottom:0">{L[0]} · {minutes} {L[1]}</p>
     <h1>{meta.title}</h1>
     <slot />
     <Cta audience={audience} lang={lang} />

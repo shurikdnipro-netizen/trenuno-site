@@ -1,22 +1,25 @@
 ---
 // Спільний каркас усіх сторінок: шапка, підвал, стилі, SEO-теги.
 // Назва бренду в одному місці — легко замінити.
+import { alternatesFor, HOME, type Lang } from '../i18n';
 export const BRAND = 'Trenuno';
 
 interface Props {
   title: string;
   description: string;
   type?: 'website' | 'article';
-  lang?: 'uk' | 'en';
-  /** Адреса цієї ж сторінки іншою мовою (для перемикача і hreflang) */
-  alt?: string;
+  lang?: Lang;
 }
-const { title, description, type = 'website', lang = 'uk', alt } = Astro.props;
+const { title, description, type = 'website', lang = 'uk' } = Astro.props;
 const en = lang === 'en';
+const ru = lang === 'ru';
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
-const altUrl = alt ? new URL(alt, Astro.site) : null;
-const switchHref = alt ?? (en ? '/' : '/en/');
+// Інші мовні версії цієї сторінки (з src/i18n.ts); якщо перекладу немає — ведемо на головну тієї мови.
+const alts = alternatesFor(Astro.url.pathname);
+const hasAlts = Object.keys(alts).length > 1;
+const LABEL: Record<Lang, [string, string]> = { uk: ['UA', 'Українська'], ru: ['RU', 'Русский'], en: ['EN', 'English'] };
+const switches = (['uk', 'ru', 'en'] as Lang[]).filter((l) => l !== lang).map((l) => ({ l, href: alts[l] ?? HOME[l], text: LABEL[l][0], title: LABEL[l][1] }));
 ---
 <!doctype html>
 <html lang={lang}>
@@ -31,25 +34,31 @@ const switchHref = alt ?? (en ? '/' : '/en/');
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:locale" content={en ? 'en_US' : 'uk_UA'} />
-    {altUrl && <link rel="alternate" hreflang={lang} href={canonical} />}
-    {altUrl && <link rel="alternate" hreflang={en ? 'uk' : 'en'} href={altUrl} />}
-    {altUrl && <link rel="alternate" hreflang="x-default" href={en ? altUrl : canonical} />}
+    <meta property="og:locale" content={en ? 'en_US' : ru ? 'ru_UA' : 'uk_UA'} />
+    {hasAlts && Object.entries(alts).map(([l, href]) => <link rel="alternate" hreflang={l} href={new URL(href!, Astro.site)} />)}
+    {hasAlts && alts.uk && <link rel="alternate" hreflang="x-default" href={new URL(alts.uk, Astro.site)} />}
     <meta name="color-scheme" content="light" />
     <slot name="head" />
   </head>
   <body>
     <header class="top">
       <div class="wrap row">
-        <a href={en ? '/en/' : '/'} class="logo" aria-label={en ? `${BRAND}, home` : `${BRAND}, на головну`}>
+        <a href={HOME[lang]} class="logo" aria-label={en ? `${BRAND}, home` : ru ? `${BRAND}, на главную` : `${BRAND}, на головну`}>
           <img src="/favicon.svg" alt="" width="28" height="28" />
           <span>{BRAND}</span>
         </a>
-        {en ? (
+        <span class="langs">{switches.map((s) => <a href={s.href} class="lang" hreflang={s.l} title={s.title}>{s.text}</a>)}</span>
+        {ru ? (
+          <nav>
+            <a href="/demo/?mode=trainer" class="hide-s">Демо</a>
+            <a href="/ru/kalkulyator-kalorij/" class="hide-s">Калькулятор</a>
+            <a href="/ru/stati/">Статьи</a>
+            <a href="/ru/dlya-trenerov/" class="btn small">Для тренеров</a>
+          </nav>
+        ) : en ? (
           <nav>
             <a href="/en/calorie-calculator/" class="hide-s">Calorie calculator</a>
             <a href="/en/blog/">Blog</a>
-            <a href={switchHref} class="lang" hreflang="uk" title="Українська">UA</a>
             <a href="/en/for-coaches/" class="btn small">For coaches</a>
           </nav>
         ) : (
@@ -58,7 +67,6 @@ const switchHref = alt ?? (en ? '/' : '/en/');
             <a href="/mozhlyvosti/">Можливості</a>
             <a href="/#instrumenty" class="hide-s">Калькулятори</a>
             <a href="/statti/">Статті</a>
-            <a href={switchHref} class="lang" hreflang="en" title="English">EN</a>
             <a href="/dlia-treneriv/" class="btn small">Для тренерів</a>
           </nav>
         )}
@@ -70,7 +78,22 @@ const switchHref = alt ?? (en ? '/' : '/en/');
     </main>
 
     <footer class="foot">
-      {en ? (
+      {ru ? (
+        <div class="wrap">
+          <p><strong>{BRAND}</strong>: платформа для онлайн-тренеров и нутрициологов. Программы, питание и оплата в одном месте.</p>
+          <p class="links">
+            <a href="/ru/dlya-trenerov/">Для тренеров</a>
+            <a href="/demo-trener/">Демо для тренера</a>
+            <a href="/demo-nutri/">Демо для нутрициолога</a>
+            <a href="/ru/kalkulyator-kalorij/">Калькулятор калорий</a>
+            <a href="/ru/stati/">Статьи</a>
+            <a href="/ru/podbor-trenera/">Подбор тренера</a>
+            <a href="/" hreflang="uk">Українською</a>
+            <a href="/en/" hreflang="en">English</a>
+          </p>
+          <p class="muted">© {new Date().getFullYear()} {BRAND}. Материалы сайта носят информационный характер и не заменяют консультацию врача.</p>
+        </div>
+      ) : en ? (
         <div class="wrap">
           <p><strong>{BRAND}</strong>: an app for online fitness coaches and nutrition coaches. Workout programs, meal plans and client payments in one place.</p>
           <p class="links">
@@ -78,6 +101,7 @@ const switchHref = alt ?? (en ? '/' : '/en/');
             <a href="/en/calorie-calculator/">Calorie calculator</a>
             <a href="/en/blog/">Blog</a>
             <a href="/" hreflang="uk">Українською</a>
+            <a href="/ru/" hreflang="ru">На русском</a>
           </p>
           <p class="muted">© {new Date().getFullYear()} {BRAND}. Content on this site is for information only and is not a substitute for medical advice.</p>
         </div>
@@ -94,6 +118,7 @@ const switchHref = alt ?? (en ? '/' : '/en/');
             <a href="/kalorii-po-foto/">Калорії по фото</a>
             <a href="/statti/">Статті</a>
             <a href="/pidbir-trenera/">Підбір тренера</a>
+            <a href="/ru/" hreflang="ru">На русском</a>
             <a href="/en/" hreflang="en">English</a>
           </p>
           <p class="muted">© {new Date().getFullYear()} {BRAND}. Матеріали сайту мають інформаційний характер і не замінюють консультацію лікаря.</p>
@@ -138,7 +163,11 @@ const switchHref = alt ?? (en ? '/' : '/en/');
   nav a { color: var(--ink); text-decoration: none; font-size: 15px; }
   nav a:hover { color: var(--acc); }
   nav a.lang { font-weight: 600; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; }
-  @media (max-width: 520px) { nav .hide-s { display: none; } nav { gap: 14px; } }
+  nav a.lang + a.lang { margin-left: -10px; }
+  .langs { display: flex; gap: 6px; margin-right: auto; }
+  .langs a.lang { font-weight: 600; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink); text-decoration: none; }
+  .langs a.lang:hover { color: var(--acc); }
+  @media (max-width: 520px) { nav .hide-s { display: none; } nav { gap: 12px; } .langs a.lang { padding: 2px 6px; font-size: 12px; } nav .btn.small { padding: 7px 11px; font-size: 13px; } }
   html { scroll-padding-top: 80px; }
   .btn {
     display: inline-block; background: var(--hot); color: #fff !important; text-decoration: none;
