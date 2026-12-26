@@ -1,12 +1,13 @@
 // Вхід: клієнт за кодом від фахівця (без пароля), фахівець за email і паролем.
 import { useState } from 'preact/hooks';
 import { api, errText, isIOS, isStandalone, sb } from './lib';
-import { Icon } from './ui';
+import { Icon, LangSwitch } from './ui';
+import { t } from './i18n';
 
 // Вхід за одноразовим ключем, який видав сервер (без листа на пошту).
 async function signInWithToken(token: string) {
   const { error } = await sb.auth.verifyOtp({ token_hash: token, type: 'magiclink' });
-  if (error) throw new Error('Не вдалося увійти: ' + error.message);
+  if (error) throw new Error(t("Не вдалося увійти: ") + error.message);
 }
 
 // Приймає запрошення від імені вже авторизованого користувача.
@@ -24,8 +25,9 @@ export function Auth(props: { joinCode: string | null; onDone: () => void }) {
         <img src="/app/icon-192.png" alt="" width="56" height="56" />
         <div>
           <b>Trenuno</b>
-          <span>тренування, харчування і чат з вашим фахівцем</span>
+          <span>{t("тренування, харчування і чат з вашим фахівцем")}</span>
         </div>
+        <LangSwitch />
       </div>
       {props.joinCode && isIOS() && !isStandalone() && <IosFirst code={props.joinCode} />}
       {tab === 'code' && <CodeForm joinCode={props.joinCode} onDone={props.onDone} />}
@@ -34,17 +36,17 @@ export function Auth(props: { joinCode: string | null; onDone: () => void }) {
       <div class="auth-switch">
         {tab !== 'code' && (
           <button class="link" onClick={() => setTab('code')}>
-            Я клієнт: маю код від тренера чи нутриціолога
+            {t("Я клієнт: маю код від тренера чи нутриціолога")}
           </button>
         )}
         {tab !== 'login' && (
           <button class="link" onClick={() => setTab('login')}>
-            Я фахівець: увійти
+            {t("Я фахівець: увійти")}
           </button>
         )}
         {tab !== 'register' && (
           <button class="link" onClick={() => setTab('register')}>
-            Я фахівець: зареєструватися (бета безкоштовна)
+            {t("Я фахівець: зареєструватися (бета безкоштовна)")}
           </button>
         )}
       </div>
@@ -56,17 +58,17 @@ export function Auth(props: { joinCode: string | null; onDone: () => void }) {
 function IosFirst(props: { code: string }) {
   return (
     <div class="card tip">
-      <b>Порада для iPhone</b>
+      <b>{t("Порада для iPhone")}</b>
       <ol class="steps">
         <li>
-          Натисніть «Поділитися» <Icon n="share" size={18} /> внизу Safari.
+          {t("Натисніть «Поділитися»")} <Icon n="share" size={18} /> {t("внизу Safari.")}
         </li>
-        <li>Оберіть «На екран Додому» і «Додати».</li>
+        <li>{t("Оберіть «На екран Додому» і «Додати».")}</li>
         <li>
-          Відкрийте Trenuno з іконки і введіть код <b class="code-inline">{props.code}</b>
+          {t("Відкрийте Trenuno з іконки і введіть код")} <b class="code-inline">{props.code}</b>
         </li>
       </ol>
-      <p class="muted small">Так працюватимуть сповіщення від фахівця. Або просто продовжуйте тут.</p>
+      <p class="muted small">{t("Так працюватимуть сповіщення від фахівця. Або просто продовжуйте тут.")}</p>
     </div>
   );
 }
@@ -88,7 +90,7 @@ function CodeForm(props: { joinCode: string | null; onDone: () => void }) {
       return;
     }
     if (!isLogin && !name.trim()) {
-      setErr('Вкажіть, як вас звати.');
+      setErr(t("Вкажіть, як вас звати."));
       return;
     }
     setBusy(true);
@@ -111,19 +113,19 @@ function CodeForm(props: { joinCode: string | null; onDone: () => void }) {
 
   return (
     <form class="card form" onSubmit={submit}>
-      <h1>{props.joinCode ? 'Вас запросили в Trenuno' : 'Вхід за кодом'}</h1>
+      <h1>{props.joinCode ? t("Вас запросили в Trenuno") : t("Вхід за кодом")}</h1>
       <p class="muted">
         {props.joinCode
-          ? 'Ваш тренер чи нутриціолог надіслав запрошення. Пароль не потрібен.'
-          : 'Введіть код запрошення від фахівця (6 символів) або код входу з іншого телефона (8 цифр).'}
+          ? t("Ваш тренер чи нутриціолог надіслав запрошення. Пароль не потрібен.")
+          : t("Введіть код запрошення від фахівця (6 символів) або код входу з іншого телефона (8 цифр).")}
       </p>
       <label>
-        Код
+        {t("Код")}
         <input
           class="code-input"
           value={code}
           onInput={(e) => setCode((e.target as HTMLInputElement).value)}
-          placeholder="Наприклад, K7M2QX"
+          placeholder={t("Наприклад, K7M2QX")}
           autocomplete="one-time-code"
           autocapitalize="characters"
           required
@@ -131,11 +133,11 @@ function CodeForm(props: { joinCode: string | null; onDone: () => void }) {
       </label>
       {needName && !isLogin && (
         <label>
-          Як вас звати?
+          {t("Як вас звати?")}
           <input
             value={name}
             onInput={(e) => setName((e.target as HTMLInputElement).value)}
-            placeholder="Ім'я та прізвище"
+            placeholder={t("Ім'я та прізвище")}
             autocomplete="name"
             autoFocus
           />
@@ -143,7 +145,7 @@ function CodeForm(props: { joinCode: string | null; onDone: () => void }) {
       )}
       {err && <p class="err">{err}</p>}
       <button class="btn" disabled={busy}>
-        {busy ? 'Заходимо…' : isLogin ? 'Увійти' : needName ? 'Приєднатися' : 'Далі'}
+        {busy ? t("Заходимо…") : isLogin ? t("Увійти") : needName ? t("Приєднатися") : t("Далі")}
       </button>
     </form>
   );
@@ -165,22 +167,21 @@ function LoginForm(props: { onDone: () => void }) {
   }
   return (
     <form class="card form" onSubmit={submit}>
-      <h1>Вхід для фахівця</h1>
+      <h1>{t("Вхід для фахівця")}</h1>
       <label>
         Email
         <input type="email" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} autocomplete="email" required />
       </label>
       <label>
-        Пароль
+        {t("Пароль")}
         <input type="password" value={password} onInput={(e) => setPassword((e.target as HTMLInputElement).value)} autocomplete="current-password" required />
       </label>
       {err && <p class="err">{err}</p>}
       <button class="btn" disabled={busy}>
-        {busy ? 'Заходимо…' : 'Увійти'}
+        {busy ? t("Заходимо…") : t("Увійти")}
       </button>
       <p class="muted small">
-        Забули пароль? Увійдіть за кодом входу з іншого пристрою (Профіль → «Увійти на іншому телефоні») або напишіть нам на
-        hello@trenuno.com.
+        {t("Забули пароль? Увійдіть за кодом входу з іншого пристрою (Профіль → «Увійти на іншому телефоні») або напишіть нам на hello@trenuno.com.")}
       </p>
     </form>
   );
@@ -208,18 +209,18 @@ function RegisterForm(props: { onDone: () => void }) {
   }
   return (
     <form class="card form" onSubmit={submit}>
-      <h1>Реєстрація фахівця</h1>
-      <p class="muted">Бета безкоштовна. Клієнтів ви запросите кодом, їм реєстрація не потрібна.</p>
+      <h1>{t("Реєстрація фахівця")}</h1>
+      <p class="muted">{t("Бета безкоштовна. Клієнтів ви запросите кодом, їм реєстрація не потрібна.")}</p>
       <label>
-        Ім'я та прізвище
+        {t("Ім'я та прізвище")}
         <input value={f.name} onInput={set('name')} autocomplete="name" required />
       </label>
       <label>
-        Хто ви
+        {t("Хто ви")}
         <select value={f.mode} onChange={set('mode')}>
-          <option value="both">Тренер і нутриціолог</option>
-          <option value="trainer">Тренер</option>
-          <option value="nutri">Нутриціолог</option>
+          <option value="both">{t("Тренер і нутриціолог")}</option>
+          <option value="trainer">{t("Тренер")}</option>
+          <option value="nutri">{t("Нутриціолог")}</option>
         </select>
       </label>
       <label>
@@ -227,12 +228,12 @@ function RegisterForm(props: { onDone: () => void }) {
         <input type="email" value={f.email} onInput={set('email')} autocomplete="email" required />
       </label>
       <label>
-        Пароль (від 8 символів)
+        {t("Пароль (від 8 символів)")}
         <input type="password" value={f.password} onInput={set('password')} autocomplete="new-password" minLength={8} required />
       </label>
       {err && <p class="err">{err}</p>}
       <button class="btn" disabled={busy}>
-        {busy ? 'Створюємо…' : 'Зареєструватися'}
+        {busy ? t("Створюємо…") : t("Зареєструватися")}
       </button>
     </form>
   );

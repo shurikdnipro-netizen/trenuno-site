@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { dayLabel, errText, notify, sb, timeLabel, uploadPhoto, type Message } from './lib';
 import { Icon, Photo, PhotoPick, Spinner, toast } from './ui';
+import { t } from './i18n';
 
 export function Chat(props: { linkId: string; clientId: string; meId: string; otherName: string }) {
   const [msgs, setMsgs] = useState<Message[] | null>(null);
@@ -65,7 +66,7 @@ export function Chat(props: { linkId: string; clientId: string; meId: string; ot
   }
 
   async function remove(m: Message) {
-    if (!confirm('Видалити це повідомлення?')) return;
+    if (!confirm(t("Видалити це повідомлення?"))) return;
     const { error } = await sb.from('messages').delete().eq('id', m.id);
     if (error) toast(errText(error));
     else setMsgs((a) => a && a.filter((x) => x.id !== m.id));
@@ -76,7 +77,7 @@ export function Chat(props: { linkId: string; clientId: string; meId: string; ot
   return (
     <div class="chat">
       <div class="msgs">
-        {!msgs.length && <p class="muted center">Напишіть {props.otherName} перше повідомлення 👋</p>}
+        {!msgs.length && <p class="muted center">{t("Напишіть")} {props.otherName} {t("перше повідомлення 👋")}</p>}
         {msgs.map((m) => {
           const d = dayLabel(m.created_at);
           const sep = d !== lastDay;
@@ -109,12 +110,12 @@ export function Chat(props: { linkId: string; clientId: string; meId: string; ot
         <textarea
           rows={1}
           value={text}
-          placeholder="Повідомлення"
+          placeholder={t("Повідомлення")}
           onInput={(e) => {
-            const t = e.target as HTMLTextAreaElement;
-            setText(t.value);
-            t.style.height = 'auto';
-            t.style.height = Math.min(t.scrollHeight, 140) + 'px';
+            const el = e.target as HTMLTextAreaElement;
+            setText(el.value);
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 140) + 'px';
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) {
@@ -123,7 +124,7 @@ export function Chat(props: { linkId: string; clientId: string; meId: string; ot
             }
           }}
         />
-        <button class="icon-btn send" disabled={sending || !text.trim()} aria-label="Надіслати">
+        <button class="icon-btn send" disabled={sending || !text.trim()} aria-label={t("Надіслати")}>
           {sending ? <span class="mini-spin" /> : <Icon n="send" />}
         </button>
       </form>

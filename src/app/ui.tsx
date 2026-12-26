@@ -1,7 +1,9 @@
 // Дрібні спільні елементи інтерфейсу: іконки, вікна знизу, повідомлення, фото.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { photoUrls } from './lib';
+import { photoUrls, sb } from './lib';
+import { lang, setLang, t } from './i18n';
+import { LANGS } from './i18n-core';
 
 // ---------- Маршрут у адресі після # ----------
 export function useHash(): string[] {
@@ -31,9 +33,9 @@ export function Toasts() {
   }, []);
   return (
     <div class="toasts" aria-live="polite">
-      {items.map((t) => (
-        <div class="toast" key={t.id}>
-          {t.m}
+      {items.map((x) => (
+        <div class="toast" key={x.id}>
+          {x.m}
         </div>
       ))}
     </div>
@@ -52,7 +54,7 @@ export function Sheet(props: { title: string; onClose: () => void; children: Com
       <div class="sheet" role="dialog" aria-label={props.title}>
         <div class="sheet-hd">
           <h2>{props.title}</h2>
-          <button class="icon-btn" aria-label="Закрити" onClick={props.onClose}>
+          <button class="icon-btn" aria-label={t("Закрити")} onClick={props.onClose}>
             <Icon n="x" />
           </button>
         </div>
@@ -77,7 +79,7 @@ export function Photo(props: { path: string | null; alt?: string; class?: string
   return url ? (
     <img
       src={url}
-      alt={props.alt || 'Фото'}
+      alt={props.alt || t("Фото")}
       class={props.class || 'photo'}
       loading="lazy"
       onClick={() => (props.onOpen ? props.onOpen(url) : setBig(url))}
@@ -98,7 +100,7 @@ export function BigPhoto() {
   if (!u) return null;
   return (
     <div class="big-photo" onClick={() => setU(null)}>
-      <img src={u} alt="Фото" />
+      <img src={u} alt={t("Фото")} />
     </div>
   );
 }
@@ -107,7 +109,7 @@ export function BigPhoto() {
 export function PhotoPick(props: { onPick: (f: File) => void; label?: string; class?: string; camera?: boolean }) {
   return (
     <label class={props.class || 'btn ghost'}>
-      <Icon n="camera" /> {props.label ?? 'Фото'}
+      <Icon n="camera" /> {props.label ?? t("Фото")}
       <input
         type="file"
         accept="image/*"
@@ -133,7 +135,7 @@ export function Empty(props: { icon?: string; children: ComponentChildren }) {
 }
 
 export function Spinner() {
-  return <div class="spinner" aria-label="Завантаження" />;
+  return <div class="spinner" aria-label={t("Завантаження")} />;
 }
 
 // ---------- Іконки (лінійні, як у демо) ----------
@@ -199,17 +201,30 @@ export function WeightChart(props: { points: { day: string; kg: number }[] }) {
   const y = (kg: number) => 10 + (1 - (kg - min) / (max - min)) * (H - 28);
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.kg).toFixed(1)}`).join(' ');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} class="wchart" role="img" aria-label="Графік ваги">
+    <svg viewBox={`0 0 ${W} ${H}`} class="wchart" role="img" aria-label={t("Графік ваги")}>
       <path d={d} fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round" />
       {pts.map((p, i) => (
         <circle cx={x(i)} cy={y(p.kg)} r="3.5" fill="var(--teal)" />
       ))}
       <text x="12" y={H - 4} class="wlab">
-        {pts[0].kg} кг
+        {pts[0].kg} {t("кг")}
       </text>
       <text x={W - 12} y={H - 4} text-anchor="end" class="wlab">
-        {pts[pts.length - 1].kg} кг
+        {pts[pts.length - 1].kg} {t("кг")}
       </text>
     </svg>
+  );
+}
+
+// Перемикач мови: УКР / РУС.
+export function LangSwitch(props: { class?: string }) {
+  return (
+    <div class={'lang-switch ' + (props.class || '')} role="group" aria-label="Мова / Язык">
+      {LANGS.map((l) => (
+        <button class={l.id === lang ? 'on' : ''} aria-pressed={l.id === lang} onClick={() => l.id !== lang && setLang(l.id, sb)}>
+          {l.id === 'uk' ? 'УКР' : 'РУС'}
+        </button>
+      ))}
+    </div>
   );
 }

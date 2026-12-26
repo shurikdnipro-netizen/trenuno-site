@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { acceptInvite } from './Auth';
 import { api, config, disablePushHere, enablePush, errText, isIOS, isStandalone, pushState, sb, type Profile as P } from './lib';
-import { Icon, toast } from './ui';
+import { Icon, LangSwitch, toast } from './ui';
+import { t } from './i18n';
 
 export function Profile(props: { me: P; onChanged: () => void }) {
   const { me } = props;
@@ -10,15 +11,19 @@ export function Profile(props: { me: P; onChanged: () => void }) {
   const [code, setCode] = useState('');
   return (
     <div class="page">
-      <h1>Профіль</h1>
+      <h1>{t("Профіль")}</h1>
       <div class="card form">
         <label>
-          Ім'я
+          {t("Ім'я")}
           <input value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
         </label>
+        <div class="row between">
+          <span>{t("Мова застосунку")}</span>
+          <LangSwitch />
+        </div>
         {me.role === 'specialist' && (
           <label>
-            Хто я
+            {t("Хто я")}
             <select
               value={me.spec_mode}
               onChange={async (e) => {
@@ -27,9 +32,9 @@ export function Profile(props: { me: P; onChanged: () => void }) {
                 else props.onChanged();
               }}
             >
-              <option value="both">Тренер і нутриціолог</option>
-              <option value="trainer">Тренер</option>
-              <option value="nutri">Нутриціолог</option>
+              <option value="both">{t("Тренер і нутриціолог")}</option>
+              <option value="trainer">{t("Тренер")}</option>
+              <option value="nutri">{t("Нутриціолог")}</option>
             </select>
           </label>
         )}
@@ -40,12 +45,12 @@ export function Profile(props: { me: P; onChanged: () => void }) {
               const { error } = await sb.from('profiles').update({ full_name: name.trim() }).eq('id', me.id);
               if (error) toast(errText(error));
               else {
-                toast('Збережено');
+                toast(t("Збережено"));
                 props.onChanged();
               }
             }}
           >
-            Зберегти ім'я
+            {t("Зберегти ім'я")}
           </button>
         )}
       </div>
@@ -54,17 +59,17 @@ export function Profile(props: { me: P; onChanged: () => void }) {
 
       {me.role === 'client' && (
         <div class="card form">
-          <b>Додати ще одного фахівця</b>
-          <p class="muted small">Наприклад, у вас є тренер і окремо нутриціолог. Введіть код запрошення від нього.</p>
+          <b>{t("Додати ще одного фахівця")}</b>
+          <p class="muted small">{t("Наприклад, у вас є тренер і окремо нутриціолог. Введіть код запрошення від нього.")}</p>
           <div class="row">
-            <input class="grow" value={code} placeholder="Код з 6 символів" onInput={(e) => setCode((e.target as HTMLInputElement).value)} />
+            <input class="grow" value={code} placeholder={t("Код з 6 символів")} onInput={(e) => setCode((e.target as HTMLInputElement).value)} />
             <button
               class="btn"
               disabled={code.trim().length < 6}
               onClick={async () => {
                 try {
                   await acceptInvite(code.trim());
-                  toast('Фахівця додано');
+                  toast(t("Фахівця додано"));
                   setCode('');
                   props.onChanged();
                 } catch (e) {
@@ -72,7 +77,7 @@ export function Profile(props: { me: P; onChanged: () => void }) {
                 }
               }}
             >
-              Додати
+              {t("Додати")}
             </button>
           </div>
         </div>
@@ -83,16 +88,16 @@ export function Profile(props: { me: P; onChanged: () => void }) {
       <button
         class="btn ghost wide"
         onClick={async () => {
-          if (!confirm(me.role === 'client' ? 'Вийти? Щоб увійти знову, знадобиться код входу (див. вище).' : 'Вийти з акаунта?')) return;
+          if (!confirm(me.role === 'client' ? t("Вийти? Щоб увійти знову, знадобиться код входу (див. вище).") : t("Вийти з акаунта?"))) return;
           await disablePushHere().catch(() => {});
           await sb.auth.signOut();
           location.hash = '';
           location.reload();
         }}
       >
-        Вийти
+        {t("Вийти")}
       </button>
-      <p class="muted small center">Trenuno бета · питання й ідеї: hello@trenuno.com</p>
+      <p class="muted small center">{t("Trenuno бета · питання й ідеї: hello@trenuno.com")}</p>
     </div>
   );
 }
@@ -118,47 +123,47 @@ function Notifications(props: { me: P }) {
   return (
     <div class="card form">
       <b>
-        <Icon n="bell" size={18} /> Сповіщення
+        <Icon n="bell" size={18} /> {t("Сповіщення")}
       </b>
       <div class="row between">
-        <span>На цьому телефоні</span>
+        <span>{t("На цьому телефоні")}</span>
         {push === 'on' ? (
-          <span class="ok">✓ увімкнено</span>
+          <span class="ok">{t("✓ увімкнено")}</span>
         ) : push === 'denied' ? (
-          <span class="muted small">заборонено в налаштуваннях</span>
+          <span class="muted small">{t("заборонено в налаштуваннях")}</span>
         ) : push === 'unsupported' || needInstall ? (
-          <span class="muted small">{needInstall ? 'спершу додайте на екран Додому' : 'не підтримується'}</span>
+          <span class="muted small">{needInstall ? t("спершу додайте на екран Додому") : t("не підтримується")}</span>
         ) : (
           <button
             class="btn small"
             onClick={async () => {
               try {
                 await enablePush(props.me.id);
-                toast('Сповіщення увімкнено');
+                toast(t("Сповіщення увімкнено"));
               } catch (e) {
                 toast(errText(e));
               }
               refresh();
             }}
           >
-            Увімкнути
+            {t("Увімкнути")}
           </button>
         )}
       </div>
       {needInstall && <InstallHint compact />}
       {config.bot && tg && (
         <div class="row between">
-          <span>У Telegram</span>
+          <span>{t("У Telegram")}</span>
           {tg.chat_id ? (
-            <span class="ok">✓ підключено</span>
+            <span class="ok">{t("✓ підключено")}</span>
           ) : (
             <a class="btn small ghost" href={`https://t.me/${config.bot}?start=${tg.link_code}`} target="_blank" rel="noopener">
-              Підключити
+              {t("Підключити")}
             </a>
           )}
         </div>
       )}
-      {config.bot && <p class="muted small">Telegram дублює сповіщення, щоб ви точно нічого не пропустили. Відповідати можна тут, у застосунку.</p>}
+      {config.bot && <p class="muted small">{t("Telegram дублює сповіщення, щоб ви точно нічого не пропустили. Відповідати можна тут, у застосунку.")}</p>}
     </div>
   );
 }
@@ -168,20 +173,20 @@ export function InstallHint(props: { compact?: boolean }) {
   if (isIOS())
     return (
       <div class={props.compact ? 'small' : 'card tip'}>
-        {!props.compact && <b>Встановіть Trenuno на телефон</b>}
+        {!props.compact && <b>{t("Встановіть Trenuno на телефон")}</b>}
         <ol class="steps">
           <li>
-            Натисніть «Поділитися» <Icon n="share" size={16} /> внизу Safari.
+            {t("Натисніть «Поділитися»")} <Icon n="share" size={16} /> {t("внизу Safari.")}
           </li>
-          <li>Оберіть «На екран Додому» і «Додати».</li>
-          <li>Відкрийте Trenuno з іконки. Щоб увійти там, візьміть код у Профіль → «Увійти на іншому телефоні».</li>
+          <li>{t("Оберіть «На екран Додому» і «Додати».")}</li>
+          <li>{t("Відкрийте Trenuno з іконки. Щоб увійти там, візьміть код у Профіль → «Увійти на іншому телефоні».")}</li>
         </ol>
       </div>
     );
   return props.compact ? null : (
     <div class="card tip">
-      <b>Встановіть Trenuno на телефон</b>
-      <p class="small">У меню браузера ⋮ оберіть «Додати на головний екран» або «Встановити застосунок». Тоді Trenuno відкриватиметься з іконки, як звичайний застосунок.</p>
+      <b>{t("Встановіть Trenuno на телефон")}</b>
+      <p class="small">{t("У меню браузера ⋮ оберіть «Додати на головний екран» або «Встановити застосунок». Тоді Trenuno відкриватиметься з іконки, як звичайний застосунок.")}</p>
     </div>
   );
 }
@@ -191,8 +196,8 @@ function OtherDevice() {
   const [busy, setBusy] = useState(false);
   return (
     <div class="card form">
-      <b>Увійти на іншому телефоні чи комп'ютері</b>
-      <p class="muted small">Отримайте код і введіть його на іншому пристрої в полі «Код». Код діє 24 години й один раз.</p>
+      <b>{t("Увійти на іншому телефоні чи комп'ютері")}</b>
+      <p class="muted small">{t("Отримайте код і введіть його на іншому пристрої в полі «Код». Код діє 24 години й один раз.")}</p>
       {c ? (
         <div class="login-code">
           {c.code.slice(0, 4)} {c.code.slice(4)}
@@ -212,7 +217,7 @@ function OtherDevice() {
             }
           }}
         >
-          Отримати код входу
+          {t("Отримати код входу")}
         </button>
       )}
     </div>
