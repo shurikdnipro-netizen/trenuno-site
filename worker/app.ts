@@ -7,7 +7,7 @@
 //   SUPABASE_ANON_KEY     publishable key (sb_publishable_...) — публічний
 //   SUPABASE_SECRET_KEY   secret key (sb_secret_...) — лише тут, ніколи не на сайті
 //   TELEGRAM_BOT_TOKEN    токен бота від @BotFather (необов'язково)
-import { asLang, translate, type Lang } from '../src/app/i18n-core';
+import { asLang, localeOf, money, translate, type Lang } from '../src/app/i18n-core';
 import { Anthropic, analyzeFood, type KcalMedia } from './kcal';
 import { generateVapidKeys, sendPush, type PushSub, type VapidKeys } from './webpush';
 
@@ -261,7 +261,7 @@ async function loginCode(request: Request, env: AppEnv): Promise<Response> {
 // ---------- Сповіщення ----------
 type Note = { title: string; body: string; url: string; tag: string };
 type L = (s: string, params?: Record<string, string | number>) => string;
-type MakeNote = (L: L) => Note;
+type MakeNote = (L: L, lang: Lang) => Note;
 
 // Мова отримувача (обирається в застосунку, зберігається в user_metadata.lang).
 async function langOf(env: AppEnv, uid: string): Promise<Lang> {
@@ -277,7 +277,7 @@ async function deliver(env: AppEnv, userIds: string[], make: MakeNote) {
   await Promise.all(
     userIds.map(async (uid) => {
       const lang = await langOf(env, uid);
-      await deliverOne(env, uid, make((s, p) => translate(lang, s, p)), lang);
+      await deliverOne(env, uid, make((s, p) => translate(lang, s, p), lang), lang);
     }),
   );
 }
@@ -396,6 +396,34 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
     to = [p.links.specialist_id];
     const title = await name(me.id);
     note = (L) => ({ title, body: L('✅ Тренування виконано'), url: `/app/#client/${me.id}/workout`, tag: `done-${id}` });
+  } else if (b.type === 'payment_new' || b.type === 'payment_confirmed' || b.type === 'payment_marked') {
+    const pay = await loadPayment(env, id);
+    if (!pay) return fail('Немає доступу.', 403);
+    const { specialist_id: spec, client_id: client } = pay.links;
+    const title = await name(me.id);
+    if (b.type === 'payment_marked') {
+      if (client !== me.id || !pay.client_paid_at) return fail('Немає доступу.', 403);
+      to = [spec];
+      note = (L, lang) => ({
+        title,
+        body: L('💳 Відмітив(-ла) оплату {sum}. Перевірте надходження.', { sum: money(pay.amount, pay.currency, lang) }),
+        url: `/app/#client/${client}/pay`,
+        tag: `pay-${id}`,
+      });
+    } else {
+      if (spec !== me.id) return fail('Немає доступу.', 403);
+      if (b.type === 'payment_confirmed' && !pay.paid_at) return fail('Немає доступу.', 403);
+      to = [client];
+      note = (L, lang) => ({
+        title,
+        body:
+          b.type === 'payment_new'
+            ? L('💳 Оплата {sum} до {date}', { sum: money(pay.amount, pay.currency, lang), date: dateLabel(pay.due_date, lang) })
+            : L('✅ Оплату {sum} отримано. Дякую!', { sum: money(pay.amount, pay.currency, lang) }),
+        url: '/app/#pay',
+        tag: `pay-${id}`,
+      });
+    }
   } else {
     return fail('Невідомий тип.');
   }
@@ -543,6 +571,110 @@ async function telegramWebhook(request: Request, env: AppEnv): Promise<Response>
     });
   }
   return json({ ok: true });
+}
+
+// ---------- Оплати: нагадування ----------
+interface PayRow {
+  id: string;
+  amount: number;
+  currency: string;
+  due_date: string;
+  title: string;
+  client_paid_at: string | null;
+  paid_at: string | null;
+  remind_stage: number;
+  links: { specialist_id: string; client_id: string };
+}
+const PAY_SELECT = 'id,amount,currency,due_date,title,client_paid_at,paid_at,remind_stage,links(specialist_id,client_id)';
+
+async function loadPayment(env: AppEnv, id: string): Promise<PayRow | null> {
+  return (await sbJson<PayRow[]>(env, `/rest/v1/payments?id=eq.${id}&select=${PAY_SELECT}`))[0] || null;
+}
+
+function dateLabel(iso: string, lang: Lang): string {
+  return new Date(iso + 'T12:00:00Z').toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+
+function kyivDay(offsetDays = 0): string {
+  const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date());
+  const x = new Date(d + 'T12:00:00Z');
+  x.setUTCDate(x.getUTCDate() + offsetDays);
+  return x.toISOString().slice(0, 10);
+}
+
+// Щоранку (cron): клієнту — за день до оплати і в день оплати (або одразу, якщо дата вже минула);
+// фахівцю — наступного дня після дати, якщо клієнт так і не відмітив оплату.
+export async function payReminders(env: AppEnv): Promise<void> {
+  if (!configured(env)) return;
+  const today = kyivDay();
+  const tomorrow = kyivDay(1);
+  const rows = await sbJson<PayRow[]>(
+    env,
+    `/rest/v1/payments?paid_at=is.null&remind_stage=lt.3&due_date=lte.${tomorrow}&select=${PAY_SELECT}&limit=500`,
+  );
+  const names = new Map<string, string>();
+  const nameOf = async (uid: string) => {
+    if (!names.has(uid)) {
+      const r = await sbJson<{ full_name: string }[]>(env, `/rest/v1/profiles?id=eq.${uid}&select=full_name`);
+      names.set(uid, r[0]?.full_name || 'Trenuno');
+    }
+    return names.get(uid)!;
+  };
+  let sent = 0;
+  for (const p of rows) {
+    const { specialist_id: spec, client_id: client } = p.links;
+    let stage = p.remind_stage;
+    let to: string | null = null;
+    let make: MakeNote | null = null;
+    const extra = p.title ? ` (${p.title})` : '';
+    if (p.client_paid_at) {
+      continue; // клієнт уже відмітив, чекаємо підтвердження фахівця
+    } else if (p.due_date < today && stage >= 2) {
+      const who = await nameOf(client);
+      to = spec;
+      stage = 3;
+      make = (L, lang) => ({
+        title: who,
+        body: L('💳 Оплата {sum} за {date} ще не відмічена.', { sum: money(p.amount, p.currency, lang), date: dateLabel(p.due_date, lang) }) + extra,
+        url: `/app/#client/${client}/pay`,
+        tag: `pay-${p.id}`,
+      });
+    } else if (p.due_date <= today && stage < 2) {
+      const who = await nameOf(spec);
+      to = client;
+      stage = 2;
+      const overdue = p.due_date < today;
+      make = (L, lang) => ({
+        title: who,
+        body:
+          (overdue
+            ? L('💳 Нагадування: оплата {sum}, термін був {date}.', { sum: money(p.amount, p.currency, lang), date: dateLabel(p.due_date, lang) })
+            : L('💳 Сьогодні день оплати: {sum}.', { sum: money(p.amount, p.currency, lang) })) + extra,
+        url: '/app/#pay',
+        tag: `pay-${p.id}`,
+      });
+    } else if (p.due_date === tomorrow && stage < 1) {
+      const who = await nameOf(spec);
+      to = client;
+      stage = 1;
+      make = (L, lang) => ({
+        title: who,
+        body: L('💳 Завтра оплата {sum}.', { sum: money(p.amount, p.currency, lang) }) + extra,
+        url: '/app/#pay',
+        tag: `pay-${p.id}`,
+      });
+    }
+    if (!to || !make) continue;
+    // Спершу позначаємо, щоб при збої не надіслати двічі.
+    await sb(env, `/rest/v1/payments?id=eq.${p.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ remind_stage: stage }),
+    });
+    await deliver(env, [to], make).catch((e) => console.error('pay remind:', e));
+    sent++;
+  }
+  console.log('payment reminders sent:', sent);
 }
 
 // ---------- Маршрути ----------

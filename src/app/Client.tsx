@@ -4,6 +4,7 @@ import { Chat } from './Chat';
 import { api, firstName, isIOS, isStandalone, pushState, sb, type Link, type Plan, type Profile as P } from './lib';
 import { MealView, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
+import { ClientPayments } from './Payments';
 import { AddFood, AddWeight, FoodList, WeightPanel } from './Tracking';
 import { Avatar, Empty, go, Icon, PhotoPick, Spinner, useHash } from './ui';
 import { locale, t } from './i18n';
@@ -74,6 +75,7 @@ export function Client(props: { me: P; onChanged: () => void }) {
   else if (section === 'food') body = <FoodPage me={me} plans={plans.filter((p) => p.kind === 'meal')} specs={specs} />;
   else if (section === 'progress') body = <div class="page"><h1>{t("Прогрес")}</h1><WeightPanel clientId={me.id} asSpecialist={false} /></div>;
   else if (section === 'chat') body = <ChatPage me={me} specs={specs} linkId={arg} />;
+  else if (section === 'pay') body = <div class="page"><h1>{t("Оплати")}</h1><ClientPayments links={specs.map((s) => ({ id: s.link.id, name: s.spec.full_name }))} /></div>;
   else if (section === 'profile') body = <Profile me={me} onChanged={() => { props.onChanged(); setTick(tick + 1); }} />;
   else body = <Today me={me} specs={specs} plans={plans} hasWorkout={hasWorkout} hasFood={hasFood} />;
 
@@ -148,6 +150,7 @@ function Today(props: { me: P; specs: Spec[]; plans: Plan[]; hasWorkout: boolean
       </div>
 
       <FirstSteps me={me} />
+      <ClientPayments compact links={props.specs.map((s) => ({ id: s.link.id, name: s.spec.full_name }))} />
 
       <div class="quick">
         {props.hasWorkout && (

@@ -132,7 +132,7 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .shell.in-chat .card-page { min-height: calc(100dvh - var(--tab-h) - env(safe-area-inset-bottom)); }
 .card-hd { display: flex; gap: 8px; align-items: center; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; z-index: 10; }
 .seg { display: flex; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); overflow-x: auto; position: sticky; top: 61px; background: #fff; z-index: 9; }
-.seg a { padding: 8px 14px; border-radius: 10px; color: var(--mut); text-decoration: none; font-weight: 600; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.seg a { flex-shrink: 0; padding: 8px 14px; border-radius: 10px; color: var(--mut); text-decoration: none; font-weight: 600; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
 .seg a.on { background: var(--teal-bg); color: var(--teal); }
 .chat { display: flex; flex-direction: column; flex: 1; background: var(--soft); }
 .msgs { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
@@ -230,3 +230,24 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .kcal-box .kcal-sum { flex: 1; min-width: 0; }
 .kcal-dishes { margin: 6px 0 2px; padding-left: 0; }
 .kcal-dishes li { padding: 2px 0; }
+
+/* Оплати */
+.pay { display: grid; gap: 4px; }
+.pay-card { display: grid; gap: 8px; }
+.pay-card.overdue, .pay-card.today { background: var(--coral-bg); border-color: #fed7aa; }
+.pay-card.marked { background: var(--teal-bg); border-color: #b7e4de; }
+.pay-sum { font-size: 20px; }
+.pay-chip { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--mut); white-space: nowrap; }
+.pay-chip.late { background: var(--coral); border-color: var(--coral); color: #fff; }
+.pay-chip.marked { background: var(--teal); border-color: var(--teal); color: #fff; }
+.pay-chip.ok { color: var(--teal); border-color: #b7e4de; }
+.pay-info { display: flex; gap: 8px; align-items: flex-start; background: #fff; border: 1px dashed var(--line); border-radius: 12px; padding: 8px 10px; }
+.pay-info-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+.pay-row { display: flex; gap: 8px; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.pay-line { font-size: 13px; font-weight: 600; margin-top: 2px; }
+.pay-line.late { color: var(--coral); }
+.pay-line.marked { color: var(--teal); }
+.pay-amount { flex-wrap: nowrap; }
+.pay-amount input { flex: 1; min-width: 0; }
+.pay-amount .chips { padding: 0; }
+.pay-all { display: block; text-align: right; margin: -4px 2px 8px; text-decoration: none; }
