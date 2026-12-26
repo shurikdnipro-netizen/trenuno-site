@@ -7,13 +7,19 @@ interface Props {
   title: string;
   description: string;
   type?: 'website' | 'article';
+  lang?: 'uk' | 'en';
+  /** Адреса цієї ж сторінки іншою мовою (для перемикача і hreflang) */
+  alt?: string;
 }
-const { title, description, type = 'website' } = Astro.props;
+const { title, description, type = 'website', lang = 'uk', alt } = Astro.props;
+const en = lang === 'en';
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
+const altUrl = alt ? new URL(alt, Astro.site) : null;
+const switchHref = alt ?? (en ? '/' : '/en/');
 ---
 <!doctype html>
-<html lang="uk">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -25,24 +31,37 @@ const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:locale" content={en ? 'en_US' : 'uk_UA'} />
+    {altUrl && <link rel="alternate" hreflang={lang} href={canonical} />}
+    {altUrl && <link rel="alternate" hreflang={en ? 'uk' : 'en'} href={altUrl} />}
+    {altUrl && <link rel="alternate" hreflang="x-default" href={en ? altUrl : canonical} />}
     <meta name="color-scheme" content="light" />
     <slot name="head" />
   </head>
   <body>
     <header class="top">
       <div class="wrap row">
-        <a href="/" class="logo" aria-label={`${BRAND}, на головну`}>
+        <a href={en ? '/en/' : '/'} class="logo" aria-label={en ? `${BRAND}, home` : `${BRAND}, на головну`}>
           <img src="/favicon.svg" alt="" width="28" height="28" />
           <span>{BRAND}</span>
         </a>
-        <nav>
-          <a href="/#demo">Демо</a>
-          <a href="/mozhlyvosti/">Можливості</a>
-          <a href="/#instrumenty" class="hide-s">Калькулятори</a>
-          <a href="/statti/">Статті</a>
-          <a href="/dlia-treneriv/" class="btn small">Для тренерів</a>
-        </nav>
+        {en ? (
+          <nav>
+            <a href="/en/calorie-calculator/" class="hide-s">Calorie calculator</a>
+            <a href="/en/blog/">Blog</a>
+            <a href={switchHref} class="lang" hreflang="uk" title="Українська">UA</a>
+            <a href="/en/for-coaches/" class="btn small">For coaches</a>
+          </nav>
+        ) : (
+          <nav>
+            <a href="/#demo">Демо</a>
+            <a href="/mozhlyvosti/">Можливості</a>
+            <a href="/#instrumenty" class="hide-s">Калькулятори</a>
+            <a href="/statti/">Статті</a>
+            <a href={switchHref} class="lang" hreflang="en" title="English">EN</a>
+            <a href="/dlia-treneriv/" class="btn small">Для тренерів</a>
+          </nav>
+        )}
       </div>
     </header>
 
@@ -51,21 +70,35 @@ const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
     </main>
 
     <footer class="foot">
-      <div class="wrap">
-        <p><strong>{BRAND}</strong>: платформа для онлайн-тренерів і нутриціологів. Програми, харчування й оплата в одному місці.</p>
-        <p class="links">
-          <a href="/dlia-treneriv/">Для тренерів</a>
-          <a href="/mozhlyvosti/">Можливості</a>
-          <a href="/demo-trener/">Демо для тренера</a>
-          <a href="/demo-nutri/">Демо для нутриціолога</a>
-          <a href="/kalkuliator-kalorii/">Калькулятор калорій</a>
-          <a href="/kalkuliator-bilka/">Калькулятор білка</a>
-          <a href="/kalorii-po-foto/">Калорії по фото</a>
-          <a href="/statti/">Статті</a>
-          <a href="/pidbir-trenera/">Підбір тренера</a>
-        </p>
-        <p class="muted">© {new Date().getFullYear()} {BRAND}. Матеріали сайту мають інформаційний характер і не замінюють консультацію лікаря.</p>
-      </div>
+      {en ? (
+        <div class="wrap">
+          <p><strong>{BRAND}</strong>: an app for online fitness coaches and nutrition coaches. Workout programs, meal plans and client payments in one place.</p>
+          <p class="links">
+            <a href="/en/for-coaches/">For coaches</a>
+            <a href="/en/calorie-calculator/">Calorie calculator</a>
+            <a href="/en/blog/">Blog</a>
+            <a href="/" hreflang="uk">Українською</a>
+          </p>
+          <p class="muted">© {new Date().getFullYear()} {BRAND}. Content on this site is for information only and is not a substitute for medical advice.</p>
+        </div>
+      ) : (
+        <div class="wrap">
+          <p><strong>{BRAND}</strong>: платформа для онлайн-тренерів і нутриціологів. Програми, харчування й оплата в одному місці.</p>
+          <p class="links">
+            <a href="/dlia-treneriv/">Для тренерів</a>
+            <a href="/mozhlyvosti/">Можливості</a>
+            <a href="/demo-trener/">Демо для тренера</a>
+            <a href="/demo-nutri/">Демо для нутриціолога</a>
+            <a href="/kalkuliator-kalorii/">Калькулятор калорій</a>
+            <a href="/kalkuliator-bilka/">Калькулятор білка</a>
+            <a href="/kalorii-po-foto/">Калорії по фото</a>
+            <a href="/statti/">Статті</a>
+            <a href="/pidbir-trenera/">Підбір тренера</a>
+            <a href="/en/" hreflang="en">English</a>
+          </p>
+          <p class="muted">© {new Date().getFullYear()} {BRAND}. Матеріали сайту мають інформаційний характер і не замінюють консультацію лікаря.</p>
+        </div>
+      )}
     </footer>
   </body>
 </html>
@@ -104,6 +137,7 @@ const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
   nav { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
   nav a { color: var(--ink); text-decoration: none; font-size: 15px; }
   nav a:hover { color: var(--acc); }
+  nav a.lang { font-weight: 600; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; }
   @media (max-width: 520px) { nav .hide-s { display: none; } nav { gap: 14px; } }
   html { scroll-padding-top: 80px; }
   .btn {

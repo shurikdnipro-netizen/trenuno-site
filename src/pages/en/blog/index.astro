@@ -1,0 +1,16 @@
+---
+import Base from '../../../layouts/Base.astro';
+const posts = (Object.values(import.meta.glob('./*.astro', { eager: true })) as any[])
+  .filter((p) => p.meta).sort((a, b) => b.meta.date.localeCompare(a.meta.date));
+---
+<Base lang="en" alt="/statti/" title="Trenuno blog: online coaching, training and nutrition" description="Practical guides for online fitness and nutrition coaches: client onboarding, check-ins, programs, meal plans and growing a coaching business.">
+  <section class="wrap narrow">
+    <h1>Blog</h1>
+    {posts.map((p) => (
+      <a class="card" href={p.url.replace(/\/*$/, '/')} style="display:block;text-decoration:none;color:inherit;margin-bottom:14px">
+        <h3 style="margin:0 0 6px">{p.meta.title}</h3>
+        <p class="muted" style="margin:0">{p.meta.description}</p>
+      </a>
+    ))}
+  </section>
+</Base>

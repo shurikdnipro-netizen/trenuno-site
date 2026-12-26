@@ -1,0 +1,31 @@
+---
+import Base from '../../layouts/Base.astro';
+import WaitlistForm from '../../components/WaitlistForm.astro';
+---
+<Base lang="en" alt="/dlia-treneriv/" title="Trenuno for online coaches: programs, meal plans, check-ins, payments" description="An app for online fitness and nutrition coaches: build workout programs, meal plans with macros, collect client check-ins and get paid. Join the English waitlist.">
+  <section class="hero wrap">
+    <h1>Run your online coaching in one app, not ten chats</h1>
+    <p class="lead">Workout programs, meal plans with macros, daily client reports and payments in one place. Built together with working coaches.</p>
+    <p style="display:flex;gap:12px;flex-wrap:wrap;margin:0">
+      <a class="btn" href="#waitlist">Join the waitlist</a>
+      <a class="btn ghost" href="/demo/?mode=trainer">Try the live demo</a>
+    </p>
+    <p class="muted" style="font-size:15px">The beta runs in Ukraine right now. The demo has an English interface switch (sample data is in Ukrainian). The English version opens next, and early coaches get 3 months free.</p>
+  </section>
+
+  <section class="wrap">
+    <div class="grid">
+      <div class="card"><h3 style="margin-top:0">Workout programs</h3><p class="muted">Build programs from an exercise library with sets, reps, tempo, RPE and rest. Clients see today's workout and log every set, with a rest timer.</p></div>
+      <div class="card"><h3 style="margin-top:0">Meal plans with macros</h3><p class="muted">Upload the meal plan you already write in Word and get calories, protein, fat and carbs counted. Clients report with a photo of their plate.</p></div>
+      <div class="card"><h3 style="margin-top:0">Check-ins and progress</h3><p class="muted">Weight, measurements, photos and how the client feels, in one feed. You see at a glance who needs attention today.</p></div>
+      <div class="card"><h3 style="margin-top:0">Payments</h3><p class="muted">Clients pay you directly. The app reminds them when a payment is due and shows you who has paid.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap narrow">
+    <h2>Why join now</h2>
+    <p>We're building Trenuno with coaches, not for them. Early coaches get 3 months free in exchange for honest feedback on what works and what's missing.</p>
+    <h2>Join the waitlist</h2>
+    <WaitlistForm role="coach" />
+  </section>
+</Base>
