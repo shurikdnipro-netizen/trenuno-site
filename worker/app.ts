@@ -153,6 +153,7 @@ async function register(request: Request, env: AppEnv): Promise<Response> {
   if (email.endsWith(`@${CLIENT_EMAIL_DOMAIN}`)) return fail('Цей email не підходить.');
   if (password.length < 8) return fail('Пароль має бути щонайменше 8 символів.');
   if (!name) return fail('Вкажіть ім\'я.');
+  if ((b as Record<string, unknown>).privacy !== true) return fail('Позначте згоду з Політикою приватності.');
   if (!(await allow(request, env, 'register', 10, 300))) return fail('Забагато спроб. Спробуйте за годину.', 429);
 
   const res = await sb(env, '/auth/v1/admin/users', {
@@ -161,7 +162,7 @@ async function register(request: Request, env: AppEnv): Promise<Response> {
       email,
       password,
       email_confirm: true,
-      user_metadata: { full_name: name, spec_mode: mode, lang: asLang(b.lang) },
+      user_metadata: { full_name: name, spec_mode: mode, lang: asLang(b.lang), privacy_at: new Date().toISOString() },
       app_metadata: { role: 'specialist' },
     }),
   });
@@ -211,6 +212,7 @@ async function enterCode(request: Request, env: AppEnv): Promise<Response> {
   if (inv.used_by) {
     return fail('Цей код уже використано. Відкрийте застосунок на телефоні, де ви вже увійшли, або попросіть у фахівця новий код.', 409);
   }
+  if ((b as Record<string, unknown>).privacy !== true) return fail('Позначте згоду з Політикою приватності.');
   const name = String(b.name || inv.client_name || '').trim().slice(0, 80);
   const email = `c-${crypto.randomUUID()}@${CLIENT_EMAIL_DOMAIN}`;
   const created = await sb(env, '/auth/v1/admin/users', {
@@ -219,7 +221,7 @@ async function enterCode(request: Request, env: AppEnv): Promise<Response> {
       email,
       password: randomPassword(),
       email_confirm: true,
-      user_metadata: { full_name: name, lang: asLang(b.lang) },
+      user_metadata: { full_name: name, lang: asLang(b.lang), privacy_at: new Date().toISOString() },
       app_metadata: { role: 'client' },
     }),
   });
