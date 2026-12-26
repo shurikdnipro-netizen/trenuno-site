@@ -516,6 +516,7 @@ function Feed(props: { me: P; rows: ClientRow[] | null }) {
                 {i.kind === 'food' && (
                   <div>
                     🍽 {t(i.f.meal)}
+                    {i.f.kcal && <span class="muted"> · ≈ {i.f.kcal.total.kcal} {t("ккал")}</span>}
                     {i.f.note && <span class="muted"> · {i.f.note}</span>}
                     {i.f.comment ? <span class="ok small"> {t("· прокоментовано")}</span> : <span class="coral-t small"> {t("· чекає коментаря")}</span>}
                   </div>
