@@ -24,5 +24,7 @@
     "APP_KCAL_PER_CLIENT": "3",
     "APP_KCAL_TOTAL": "150"
   },
+  // Раз на день будимо базу Supabase, щоб безкоштовний проєкт не призупинявся.
+  "triggers": { "crons": ["17 6 * * *"] },
   "observability": { "enabled": true }
 }

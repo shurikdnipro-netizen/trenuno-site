@@ -564,3 +564,11 @@ export async function handleApp(request: Request, env: AppEnv, ctx: ExecutionCon
     return fail('Помилка сервера. Спробуйте ще раз.', 500);
   }
 }
+
+// Щоденний запит до бази, щоб безкоштовний проєкт Supabase не призупинявся
+// через тиждень без активності (запускається за розкладом із wrangler.jsonc).
+export async function keepAlive(env: AppEnv): Promise<void> {
+  if (!configured(env)) return;
+  const res = await sb(env, '/rest/v1/profiles?select=id&limit=1');
+  console.log('Supabase keep-alive:', res.status);
+}
