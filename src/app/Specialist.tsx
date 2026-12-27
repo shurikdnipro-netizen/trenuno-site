@@ -4,6 +4,7 @@ import { Chat } from './Chat';
 import { errText, firstName, sb, whenLabel, type Check, type FoodLog, type Link, type Package, type Payment, type Plan, type Profile as P, type Weight } from './lib';
 import { MealView, PlanEditor, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
+import { ClientInfoCard } from './About';
 import { FoodDiary, mealLabel, WeightPanel } from './Tracking';
 import { fmtMoney, PackagePanel, payStatus, PaymentsPanel, pkgLeft } from './Payments';
 import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
@@ -507,6 +508,7 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
       )}
       {tab === 'progress' && (
         <div class="page">
+          <ClientInfoCard clientId={row.client.id} />
           <WeightPanel clientId={row.client.id} asSpecialist />
         </div>
       )}
