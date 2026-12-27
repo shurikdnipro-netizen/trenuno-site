@@ -4,6 +4,7 @@ body.native { font-family: 'Onest Variable', system-ui, -apple-system, sans-seri
 body.native input, body.native textarea, body.native .msg-text, body.native .pay-info-text, body.native .invite-code, body.native .login-code { -webkit-user-select: text; user-select: text; }
 body.native .page { padding-top: calc(18px + env(safe-area-inset-top)); }
 body.native .auth { padding-top: calc(28px + env(safe-area-inset-top)); }
+body.native .onb-hd { padding-top: calc(12px + env(safe-area-inset-top)); }
 body.native .sheet { max-height: calc(92dvh - env(safe-area-inset-top)); }
 /* Під прокруткою вміст не має просвічувати крізь годинник. */
 body.native::before { content: ''; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); background: #fff; z-index: 30; }
