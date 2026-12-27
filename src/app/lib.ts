@@ -142,8 +142,21 @@ export interface AppConfig {
 export let sb: SupabaseClient;
 export let config: AppConfig = { ready: false };
 
+// Одразу після ввімкнення телефона чи виходу з метро мережа з'являється за кілька секунд,
+// тож перші невдачі не показуємо, а пробуємо ще: через 1, 2 і 4 секунди.
+async function fetchConfig(): Promise<Response> {
+  for (const wait of [1000, 2000, 4000]) {
+    try {
+      return await fetch(siteUrl('/api/app/config'), { cache: 'no-store' });
+    } catch {
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+  return fetch(siteUrl('/api/app/config'), { cache: 'no-store' });
+}
+
 export async function initSupabase(): Promise<AppConfig> {
-  const res = await fetch(siteUrl('/api/app/config'), { cache: 'no-store' });
+  const res = await fetchConfig();
   config = res.ok ? await res.json() : { ready: false };
   if (config.ready && config.url && config.key) {
     sb = createClient(config.url, config.key, {
