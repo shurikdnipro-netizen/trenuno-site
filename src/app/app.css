@@ -336,3 +336,33 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .info-card { display: grid; gap: 6px; margin-bottom: 12px; }
 .info-card p { margin: 0; }
 .pre { white-space: pre-wrap; }
+
+/* Сповіщення: про що повідомляти; «Що нового» */
+.notify-kinds { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.news-row { padding: 10px 14px; }
+.news-row .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--coral); flex: none; }
+.news { margin-bottom: 14px; }
+.news ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* Анкета після першого входу */
+.onb { min-height: 100dvh; display: flex; flex-direction: column; background: #fff; max-width: 560px; margin: 0 auto; }
+.onb-hd { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px 4px; }
+.onb-hd .link { min-width: 90px; }
+.onb-hd .link:last-child { text-align: right; color: var(--mut); font-weight: 500; }
+.onb-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 6px 16px 0; }
+.onb-bar i { height: 5px; border-radius: 5px; background: var(--line); }
+.onb-bar i.on { background: var(--teal); }
+.onb-body { flex: 1; padding: 18px 16px; display: grid; align-content: start; gap: 10px; }
+.onb-body h1 { font-size: 26px; line-height: 1.2; margin: 0; }
+.onb-body p { margin: 0; }
+.onb-q { margin-top: 10px; }
+.onb-opts { display: grid; gap: 10px; margin-top: 6px; }
+.onb-opts.two { grid-template-columns: 1fr 1fr; }
+.onb-opt { display: grid; gap: 2px; text-align: left; border: 1.5px solid var(--line); background: var(--soft); border-radius: var(--r); padding: 14px 16px; font: inherit; color: inherit; min-height: 56px; }
+.onb-opts.two .onb-opt { text-align: center; font-weight: 600; }
+.onb-opt.on { border-color: var(--teal); background: #ecfdf5; }
+.onb-foot { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 6px; justify-items: center; }
+.onb-foot .link { text-align: center; color: var(--mut); font-weight: 500; }
+.onb-big { font-size: 56px; margin-top: 40px; }
+.onb-kcal { font-size: 36px; font-weight: 800; color: var(--teal); }
+.onb-body.center { justify-items: center; text-align: center; }

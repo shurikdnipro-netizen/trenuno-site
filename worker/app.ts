@@ -266,20 +266,24 @@ type Note = { title: string; body: string; url: string; tag: string };
 type L = (s: string, params?: Record<string, string | number>) => string;
 type MakeNote = (L: L, lang: Lang) => Note;
 
-// Мова отримувача (обирається в застосунку, зберігається в user_metadata.lang).
-async function langOf(env: AppEnv, uid: string): Promise<Lang> {
+// Мова отримувача (обирається в застосунку) і вимкнені ним види сповіщень — усе в user_metadata.
+// Види: chat, food, weight, workout, plan, comment, pay. Чат вимкнути не можна.
+export type NoteKind = 'chat' | 'food' | 'weight' | 'workout' | 'plan' | 'comment' | 'pay';
+async function prefsOf(env: AppEnv, uid: string): Promise<{ lang: Lang; off: string[] }> {
   try {
-    const u = await sbJson<{ user_metadata?: { lang?: string } }>(env, `/auth/v1/admin/users/${uid}`);
-    return asLang(u.user_metadata?.lang);
+    const u = await sbJson<{ user_metadata?: { lang?: string; notify_off?: unknown } }>(env, `/auth/v1/admin/users/${uid}`);
+    const off = Array.isArray(u.user_metadata?.notify_off) ? (u.user_metadata!.notify_off as unknown[]).map(String) : [];
+    return { lang: asLang(u.user_metadata?.lang), off };
   } catch {
-    return 'uk';
+    return { lang: 'uk', off: [] };
   }
 }
 
-async function deliver(env: AppEnv, userIds: string[], make: MakeNote) {
+async function deliver(env: AppEnv, userIds: string[], make: MakeNote, kind: NoteKind) {
   await Promise.all(
     userIds.map(async (uid) => {
-      const lang = await langOf(env, uid);
+      const { lang, off } = await prefsOf(env, uid);
+      if (kind !== 'chat' && off.includes(kind)) return;
       await deliverOne(env, uid, make((s, p) => translate(lang, s, p), lang), lang);
     }),
   );
@@ -349,6 +353,7 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
 
   let to: string[] = [];
   let note: MakeNote | null = null;
+  const KIND: Record<string, NoteKind> = { message: 'chat', food: 'food', weight: 'weight', plan: 'plan', comment: 'comment', workout_done: 'workout', payment_new: 'pay', payment_confirmed: 'pay', payment_marked: 'pay' };
 
   if (b.type === 'message') {
     const m = (await sbJson<{ sender_id: string; body: string; photo_path: string | null; link_id: string; links: { specialist_id: string; client_id: string } }[]>(
@@ -464,7 +469,7 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
   }
 
   // Надсилаємо у фоні, щоб застосунок не чекав.
-  ctx.waitUntil(deliver(env, to, note).catch((e) => console.error('deliver:', e)));
+  ctx.waitUntil(deliver(env, to, note, KIND[b.type!] || 'chat').catch((e) => console.error('deliver:', e)));
   return json({ ok: true });
 }
 
@@ -706,7 +711,7 @@ export async function payReminders(env: AppEnv): Promise<void> {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ remind_stage: stage }),
     });
-    await deliver(env, [to], make).catch((e) => console.error('pay remind:', e));
+    await deliver(env, [to], make, 'pay').catch((e) => console.error('pay remind:', e));
     sent++;
   }
   console.log('payment reminders sent:', sent);

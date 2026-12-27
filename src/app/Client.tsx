@@ -6,6 +6,7 @@ import { MealView, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { ClientPackages, ClientPayments } from './Payments';
 import { ClientOverview } from './Overview';
+import { Onboarding } from './Onboarding';
 import { AddFood, AddWeight, FoodDiary, WeightPanel } from './Tracking';
 import { Avatar, Empty, go, Icon, PhotoPick, Spinner, useHash } from './ui';
 import { locale, t } from './i18n';
@@ -23,6 +24,11 @@ export function Client(props: { me: P; onChanged: () => void }) {
   const [specs, setSpecs] = useState<Spec[] | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [tick, setTick] = useState(0);
+  const [onb, setOnb] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    sb.from('client_info').select('onboarded_at').eq('client_id', me.id).maybeSingle().then(({ data, error }) => setOnb(!error && !data?.onboarded_at));
+  }, [me.id]);
 
   useEffect(() => {
     (async () => {
@@ -64,7 +70,9 @@ export function Client(props: { me: P; onChanged: () => void }) {
     };
   }, []);
 
-  if (!specs) return <Spinner />;
+  if (!specs || onb === null) return <Spinner />;
+  if (onb && specs.length)
+    return <Onboarding clientId={me.id} firstName={firstName(me.full_name)} fullName={me.full_name} specName={firstName(specs[0].spec.full_name)} onDone={() => { setOnb(false); props.onChanged(); }} />;
 
   const hasWorkout = specs.some((s) => s.spec.spec_mode !== 'nutri') || plans.some((p) => p.kind === 'workout');
   const hasFood = specs.some((s) => s.spec.spec_mode !== 'trainer') || plans.some((p) => p.kind === 'meal');

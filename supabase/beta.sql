@@ -166,6 +166,13 @@ create table if not exists public.client_info (
   health text not null default '' check (char_length(health) <= 2000),
   updated_at timestamptz not null default now()
 );
+-- Анкета після першого входу (кожне поле необов'язкове).
+alter table public.client_info add column if not exists sex text not null default '' check (sex in ('', 'f', 'm'));
+alter table public.client_info add column if not exists birth_year integer check (birth_year between 1920 and 2020);
+alter table public.client_info add column if not exists height_cm integer check (height_cm between 100 and 250);
+alter table public.client_info add column if not exists activity text not null default '' check (activity in ('', 'sedentary', 'light', 'moderate', 'high', 'very_high'));
+alter table public.client_info add column if not exists kcal_suggest integer check (kcal_suggest between 800 and 6000);
+alter table public.client_info add column if not exists onboarded_at timestamptz;
 
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
