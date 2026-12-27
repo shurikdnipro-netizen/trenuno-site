@@ -5,6 +5,7 @@ import { api, errText, firstName, notify, pushState, sb, whenLabel, type Check, 
 import { MealView, PlanEditor, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { ClientInfoCard } from './About';
+import { SpecOverview } from './SpecOverview';
 import { FoodDiary, mealLabel, WeightPanel } from './Tracking';
 import { fmtMoney, PackagePanel, payStatus, PaymentsPanel, pkgLeft } from './Payments';
 import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
@@ -98,7 +99,7 @@ export function Specialist(props: { me: P; onChanged: () => void }) {
   let body;
   if (section === 'client' && cid) {
     const r = rows?.find((x) => x.client.id === cid);
-    body = !rows ? <Spinner /> : r ? <ClientCard me={me} row={r} tab={tab || 'chat'} /> : <Empty>{t("Клієнта не знайдено.")}</Empty>;
+    body = !rows ? <Spinner /> : r ? <ClientCard me={me} row={r} tab={tab || 'overview'} /> : <Empty>{t("Клієнта не знайдено.")}</Empty>;
   } else if (section === 'feed') body = <Feed me={me} rows={rows} />;
   else if (section === 'profile') body = <Profile me={me} onChanged={props.onChanged} />;
   else body = <Clients me={me} rows={rows} onChanged={() => setTick(tick + 1)} />;
@@ -164,7 +165,7 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
           </div>
           {filter === 'upd' && !props.rows.some(hasUpd) && <p class="muted small center">{t("Нових записів від клієнтів немає.")}</p>}
           {props.rows.filter((r) => filter === 'all' || hasUpd(r)).map((r) => (
-            <a class="list-row" href={`#client/${r.client.id}/${r.pay && !r.unread && ['marked', 'overdue', 'today'].includes(payStatus(r.pay)) ? 'pay' : 'chat'}`}>
+            <a class="list-row" href={`#client/${r.client.id}/${r.unread ? 'chat' : r.pay && ['marked', 'overdue', 'today'].includes(payStatus(r.pay)) ? 'pay' : 'overview'}`}>
               <Avatar name={r.client.full_name} />
               <div class="grow">
                 <div class="row between">
@@ -501,7 +502,7 @@ function ShareBlock(props: { me: P; code: string }) {
 }
 
 // ---------- Картка клієнта ----------
-const TAB_IC: Record<string, string> = { chat: '💬', workout: '🏋️', food: '🍽', progress: '📈', pay: '💳' };
+const TAB_IC: Record<string, string> = { overview: '👤', chat: '💬', workout: '🏋️', food: '🍽', progress: '📈', pay: '💳' };
 
 // Вік, зріст і остання вага під ім'ям клієнта.
 function ClientFacts(props: { clientId: string }) {
@@ -528,11 +529,11 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
     sb.rpc('mark_client_seen', { p_link: row.link.id }).then(() => dispatchEvent(new Event('trenuno-read')));
   }, [row.link.id]);
   const mode = me.spec_mode;
-  const tabs: [string, string][] = [['chat', t("Чат")]];
+  const tabs: [string, string][] = [['overview', t("Огляд")], ['chat', t("Чат")]];
   if (mode !== 'nutri') tabs.push(['workout', t("Тренування")]);
   if (mode !== 'trainer') tabs.push(['food', t("Харчування")]);
   tabs.push(['progress', t("Прогрес")], ['pay', t("Оплата")]);
-  const tab = tabs.some(([k]) => k === props.tab) ? props.tab : 'chat';
+  const tab = tabs.some(([k]) => k === props.tab) ? props.tab : 'overview';
   const base = `#client/${row.client.id}/`;
   return (
     <div class="card-page">
@@ -551,7 +552,7 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
         <ReportButton linkId={row.link.id} name={row.client.full_name || t("Клієнт")} />
         <ClientMenu row={row} />
       </header>
-      <nav class="tiles-nav" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+      <nav class="tiles-nav" style={{ gridTemplateColumns: `repeat(${tabs.length > 5 ? Math.ceil(tabs.length / 2) : tabs.length}, 1fr)` }}>
         {tabs.map(([k, l]) => {
           const n = k === 'chat' ? row.unread : k === 'food' ? row.upd.food : k === 'progress' ? row.upd.weight : k === 'workout' ? row.upd.done : 0;
           const warn = k === 'pay' && row.pay && ['marked', 'overdue', 'today'].includes(payStatus(row.pay));
@@ -565,6 +566,7 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
           );
         })}
       </nav>
+      {tab === 'overview' && <SpecOverview link={row.link} client={row.client} />}
       {tab === 'chat' && <Chat linkId={row.link.id} clientId={row.client.id} meId={me.id} otherName={firstName(row.client.full_name)} />}
       {tab === 'workout' && <PlansTab row={row} kind="workout" />}
       {tab === 'food' && (

@@ -190,6 +190,16 @@ create table if not exists public.templates (
 );
 create index if not exists templates_spec_idx on public.templates (specialist_id);
 
+-- Нотатки фахівця про клієнта. Клієнт їх не бачить; важливі показуються в «Обережно».
+create table if not exists public.spec_notes (
+  id uuid primary key default gen_random_uuid(),
+  link_id uuid not null references public.links (id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  important boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists spec_notes_link_idx on public.spec_notes (link_id);
+
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
   id uuid primary key default gen_random_uuid(),
@@ -493,6 +503,7 @@ alter table public.packages enable row level security;
 alter table public.water_days enable row level security;
 alter table public.client_info enable row level security;
 alter table public.templates enable row level security;
+alter table public.spec_notes enable row level security;
 alter table public.push_subs enable row level security;
 alter table public.tg_links enable row level security;
 alter table public.device_tokens enable row level security;
@@ -507,7 +518,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
 grant select, insert, update, delete on public.profiles, public.links, public.invites, public.messages,
-  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.client_info, public.templates, public.push_subs, public.tg_links
+  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.client_info, public.templates, public.spec_notes, public.push_subs, public.tg_links
   to authenticated;
 grant execute on function public.can_see_client(uuid), public.in_link(uuid), public.is_link_specialist(uuid),
   public.linked_with(uuid) to authenticated;
@@ -681,6 +692,12 @@ create policy client_info_write on public.client_info for all to authenticated
 drop policy if exists templates_own on public.templates;
 create policy templates_own on public.templates for all to authenticated
   using (specialist_id = auth.uid()) with check (specialist_id = auth.uid());
+
+-- Нотатки: лише фахівець цього зв'язку.
+drop policy if exists spec_notes_own on public.spec_notes;
+create policy spec_notes_own on public.spec_notes for all to authenticated
+  using (exists (select 1 from public.links l where l.id = link_id and l.specialist_id = auth.uid()))
+  with check (exists (select 1 from public.links l where l.id = link_id and l.specialist_id = auth.uid()));
 
 -- Push-підписки: лише свої.
 drop policy if exists push_own on public.push_subs;

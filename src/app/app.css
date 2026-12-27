@@ -399,3 +399,24 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .tpl-row { flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
 .tpl-list { display: grid; gap: 4px; }
 .tpl-item { gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+/* «Огляд» у картці клієнта */
+.caution { background: #fffbeb; border-color: #fcd34d; display: grid; gap: 10px; }
+.caution-hd { color: #b45309; letter-spacing: 0.3px; }
+.caution-row { display: grid; gap: 2px; background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; font-weight: 600; }
+.hint { display: flex; align-items: center; gap: 12px; }
+.hint .grow { display: grid; }
+.tip-ic { width: 40px; height: 40px; border-radius: 12px; background: #fff; display: grid; place-items: center; font-size: 20px; flex: none; }
+.tiles.two { grid-template-columns: 1fr 1fr; }
+.act { display: grid; gap: 8px; }
+.act-row { display: flex; align-items: center; gap: 10px; }
+.act-row .grow { display: grid; }
+.act-n { font-size: 20px; }
+.bars { display: grid; gap: 6px; align-items: end; margin-bottom: 6px; }
+.bar-col { display: grid; justify-items: stretch; gap: 2px; text-align: center; }
+.bar-v { font-size: 11px; color: var(--mut); min-height: 14px; }
+.bars i { display: block; border-radius: 6px; background: var(--teal); }
+.bars.food i { background: #fbbf24; }
+.bars i.zero { background: var(--line); }
+.note-row { display: flex; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; margin: 6px 0; }
+.ov .plans-hd { margin-top: 8px; }

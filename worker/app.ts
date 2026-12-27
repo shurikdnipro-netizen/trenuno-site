@@ -840,6 +840,22 @@ async function demoClient(request: Request, env: AppEnv): Promise<Response> {
   }))[0];
   const day = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
   const date = (d: number) => day(d).slice(0, 10);
+  // Програма тренувань і кілька виконаних тренувань, щоб «Огляд» і активність не були порожні.
+  const plan = (await sbJson<{ id: string }[]>(env, '/rest/v1/plans', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({
+      link_id: link.id,
+      kind: 'workout',
+      title: ru ? 'Фулбоди 3 раза в неделю' : 'Фулбоді 3 рази на тиждень',
+      data: {
+        days: [
+          { name: ru ? 'День 1' : 'День 1', items: [{ name: ru ? 'Приседания' : 'Присідання', sets: '3', reps: '12' }, { name: ru ? 'Отжимания' : 'Віджимання', sets: '3', reps: '10' }] },
+          { name: ru ? 'День 2' : 'День 2', items: [{ name: ru ? 'Выпады' : 'Випади', sets: '3', reps: '10' }, { name: ru ? 'Планка' : 'Планка', sets: '3', reps: '40 с' }] },
+        ],
+      },
+    }),
+  }))[0];
   const post = (table: string, rows: unknown) => sbJson(env, `/rest/v1/${table}`, { method: 'POST', body: JSON.stringify(rows) });
   const kc = (kcal: number, p: number, f: number, c: number) => ({ total: { kcal, protein: p, fat: f, carbs: c }, items: [], isFood: true, demo: true });
   await Promise.all([
@@ -853,6 +869,7 @@ async function demoClient(request: Request, env: AppEnv): Promise<Response> {
       { client_id: cid, meal: 'Обід', note: ru ? 'Борщ, гречка с курицей' : 'Борщ, гречка з куркою', kcal: kc(640, 38, 18, 78), created_at: day(1) },
       { client_id: cid, meal: 'Сніданок', note: ru ? 'Омлет из двух яиц, тост' : 'Омлет з двох яєць, тост', kcal: kc(380, 22, 20, 28), created_at: day(0) },
     ]),
+    post('checks', [20, 17, 13, 10, 6, 3, 1].map((d) => ({ plan_id: plan.id, client_id: cid, day: date(d), item_key: `d${d % 2}:done`, created_at: day(d) }))),
     post('water_days', [
       { client_id: cid, day: date(2), ml: 2000 },
       { client_id: cid, day: date(1), ml: 1500 },
