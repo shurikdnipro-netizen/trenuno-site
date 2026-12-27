@@ -158,6 +158,15 @@ create table if not exists public.water_days (
   primary key (client_id, day)
 );
 
+-- Анкета клієнта: ціль і здоров'я. Заповнює клієнт, бачать його фахівці.
+create table if not exists public.client_info (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  goal text not null default '' check (char_length(goal) <= 40),
+  goal_note text not null default '' check (char_length(goal_note) <= 500),
+  health text not null default '' check (char_length(health) <= 2000),
+  updated_at timestamptz not null default now()
+);
+
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
   id uuid primary key default gen_random_uuid(),
@@ -426,6 +435,7 @@ alter table public.payments enable row level security;
 alter table public.set_logs enable row level security;
 alter table public.packages enable row level security;
 alter table public.water_days enable row level security;
+alter table public.client_info enable row level security;
 alter table public.push_subs enable row level security;
 alter table public.tg_links enable row level security;
 alter table public.app_secrets enable row level security;
@@ -438,7 +448,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
 grant select, insert, update, delete on public.profiles, public.links, public.invites, public.messages,
-  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.push_subs, public.tg_links
+  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.client_info, public.push_subs, public.tg_links
   to authenticated;
 grant execute on function public.can_see_client(uuid), public.in_link(uuid), public.is_link_specialist(uuid),
   public.linked_with(uuid) to authenticated;
@@ -582,6 +592,14 @@ create policy water_select on public.water_days for select to authenticated
   using (can_see_client(client_id));
 drop policy if exists water_write on public.water_days;
 create policy water_write on public.water_days for all to authenticated
+  using (client_id = auth.uid()) with check (client_id = auth.uid());
+
+-- Анкета: клієнт веде свою, фахівці клієнта лише читають.
+drop policy if exists client_info_select on public.client_info;
+create policy client_info_select on public.client_info for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists client_info_write on public.client_info;
+create policy client_info_write on public.client_info for all to authenticated
   using (client_id = auth.uid()) with check (client_id = auth.uid());
 
 -- Push-підписки: лише свої.
