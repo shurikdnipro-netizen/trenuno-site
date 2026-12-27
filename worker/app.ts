@@ -867,8 +867,15 @@ async function demoClient(request: Request, env: AppEnv): Promise<Response> {
     post('food_logs', [
       { client_id: cid, meal: 'Сніданок', note: ru ? 'Овсянка с бананом и орехами' : 'Вівсянка з бананом і горіхами', kcal: kc(420, 12, 14, 62), created_at: day(1) },
       { client_id: cid, meal: 'Обід', note: ru ? 'Борщ, гречка с курицей' : 'Борщ, гречка з куркою', kcal: kc(640, 38, 18, 78), created_at: day(1) },
+      { client_id: cid, meal: 'Вечеря', note: ru ? 'Запечённый хек, картофель, салат' : 'Запечений хек, картопля, салат', kcal: kc(480, 36, 12, 52), created_at: day(1) },
+      { client_id: cid, meal: 'Сніданок', note: ru ? 'Сырники со сметаной' : 'Сирники зі сметаною', kcal: kc(450, 28, 18, 40), created_at: day(3) },
+      { client_id: cid, meal: 'Обід', note: ru ? 'Куриная грудка, рис, салат' : 'Куряча грудка, рис, салат', kcal: kc(540, 52, 10, 58), created_at: day(3) },
+      { client_id: cid, meal: 'Вечеря', note: ru ? 'Творог, ягоды' : 'Сир кисломолочний, ягоди', kcal: kc(320, 30, 9, 24), created_at: day(3) },
+      { client_id: cid, meal: 'Обід', note: ru ? 'Паста с тунцом' : 'Паста з тунцем', kcal: kc(610, 34, 16, 80), created_at: day(4) },
       { client_id: cid, meal: 'Сніданок', note: ru ? 'Омлет из двух яиц, тост' : 'Омлет з двох яєць, тост', kcal: kc(380, 22, 20, 28), created_at: day(0) },
     ]),
+    // До повторного запуску beta.sql таблиці норм може ще не бути — демо все одно створюється.
+    post('client_norms', { client_id: cid, kcal: 1700, protein: 110, fat: 55, carbs: 190, water_ml: 2000, updated_by: me.id }).catch(() => null),
     post('checks', [20, 17, 13, 10, 6, 3, 1].map((d) => ({ plan_id: plan.id, client_id: cid, day: date(d), item_key: `d${d % 2}:done`, created_at: day(d) }))),
     post('water_days', [
       { client_id: cid, day: date(2), ml: 2000 },

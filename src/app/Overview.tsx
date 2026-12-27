@@ -4,8 +4,9 @@ import { errText, sb, today, type FoodLog, type MealData, type Plan } from './li
 import { toast } from './ui';
 import { locale, t } from './i18n';
 import { localDay } from './Tracking';
+import { DEFAULT_WATER, loadNorms } from './Norms';
 
-export const WATER_GOAL = 2000;
+export const WATER_GOAL = DEFAULT_WATER;
 const GLASS = 250;
 
 function lastDays(n: number): string[] {
@@ -24,6 +25,8 @@ interface Data {
   food: FoodLog[];
   done: string[];
   water: Record<string, number>;
+  goal: number;
+  kcal: number | null;
   weights: { kg: number; day: string }[];
 }
 
@@ -38,13 +41,16 @@ export function ClientOverview(props: { clientId: string; plans: Plan[]; hasWork
       sb.from('checks').select('day').eq('client_id', props.clientId).gte('day', days[0]).like('item_key', '%:done'),
       sb.from('water_days').select('day,ml').eq('client_id', props.clientId).gte('day', days[0]),
       sb.from('weights').select('kg,day,created_at').eq('client_id', props.clientId).order('created_at', { ascending: true }).limit(500),
-    ]).then(([f, c, w, wt]) => {
+      loadNorms(props.clientId),
+    ]).then(([f, c, w, wt, nm]) => {
       const water: Record<string, number> = {};
       for (const x of w.data || []) water[x.day] = x.ml;
       setD({
         food: (f.data || []) as FoodLog[],
         done: (c.data || []).map((x) => x.day),
         water,
+        goal: nm.water_ml || WATER_GOAL,
+        kcal: nm.kcal,
         weights: (wt.data || []).map((x) => ({ kg: Number(x.kg), day: x.day })),
       });
     });
@@ -53,7 +59,7 @@ export function ClientOverview(props: { clientId: string; plans: Plan[]; hasWork
 
   const foodDays = new Set(d.food.map((f) => localDay(f.created_at)));
   const doneDays = new Set(d.done);
-  const waterOk = (day: string) => (d.water[day] || 0) >= WATER_GOAL;
+  const waterOk = (day: string) => (d.water[day] || 0) >= d.goal;
   const rows: { label: string; count: number; on: (day: string) => boolean; cls: string }[] = [];
   if (props.hasFood) rows.push({ label: t("Записана їжа"), count: days.filter((x) => foodDays.has(x)).length, on: (x) => foodDays.has(x), cls: 'food' });
   if (props.hasWorkout) rows.push({ label: t("Тренування"), count: days.filter((x) => doneDays.has(x)).length, on: (x) => doneDays.has(x), cls: 'gym' });
@@ -62,7 +68,7 @@ export function ClientOverview(props: { clientId: string; plans: Plan[]; hasWork
   const kcal = Math.round(
     d.food.filter((f) => localDay(f.created_at) === t0).reduce((a, f) => a + (Number(f.kcal?.total?.kcal) || 0), 0),
   );
-  const target = props.plans.map((p) => (p.data as MealData).target).find((x) => x) || null;
+  const target = d.kcal || props.plans.map((p) => (p.data as MealData).target).find((x) => x) || null;
   const ml = d.water[t0] || 0;
   const wFirst = d.weights[0];
   const wLast = d.weights[d.weights.length - 1];
@@ -77,7 +83,7 @@ export function ClientOverview(props: { clientId: string; plans: Plan[]; hasWork
     if (error) {
       toast(errText(error));
       setD({ ...d! });
-    } else if (next >= WATER_GOAL && ml < WATER_GOAL) toast(t("Норму води на сьогодні виконано 💧"));
+    } else if (next >= d!.goal && ml < d!.goal) toast(t("Норму води на сьогодні виконано 💧"));
   }
 
   return (
@@ -118,7 +124,7 @@ export function ClientOverview(props: { clientId: string; plans: Plan[]; hasWork
         <div class="tile water">
           <span class="muted small">💧 {t("Вода")}</span>
           <b>{t("{n} л", { n: liters(ml) })}</b>
-          <span class="muted small">{t("з {n} л", { n: liters(WATER_GOAL) })}</span>
+          <span class="muted small">{t("з {n} л", { n: liters(d.goal) })}</span>
           <div class="water-btns">
             <button class="mini" aria-label={t("Менше води")} disabled={ml <= 0} onClick={() => addWater(-GLASS)}>
               −

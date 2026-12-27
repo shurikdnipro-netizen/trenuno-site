@@ -4,6 +4,7 @@ import { errText, firstName, sb, type Link, type MealData, type Profile as P } f
 import { go, Icon, Sheet, Spinner, toast } from './ui';
 import { locale, t } from './i18n';
 import { localDay } from './Tracking';
+import { loadNorms } from './Norms';
 
 interface Note {
   id: string;
@@ -45,14 +46,15 @@ export function SpecOverview(props: { link: Link; client: P }) {
       sb.from('checks').select('day,created_at,plan_id').eq('client_id', cid).like('item_key', '%:done').gte('created_at', since).limit(1000),
       sb.from('plans').select('data').eq('link_id', props.link.id).eq('kind', 'meal').eq('active', true).limit(1),
       sb.from('messages').select('created_at').eq('link_id', props.link.id).eq('sender_id', cid).order('created_at', { ascending: false }).limit(1),
-    ]).then(([i, nt, f, w, c, pl, m]) => {
+      loadNorms(cid),
+    ]).then(([i, nt, f, w, c, pl, m, nm]) => {
       setD({
         health: i.data?.health || '',
         notes: (nt.data || []) as Note[],
         food: (f.data || []) as Data['food'],
         weights: (w.data || []).map((x) => ({ kg: Number(x.kg), created_at: x.created_at })),
         done: (c.data || []) as Data['done'],
-        target: ((pl.data?.[0]?.data as MealData | undefined)?.target as number) || null,
+        target: nm.kcal || ((pl.data?.[0]?.data as MealData | undefined)?.target as number) || null,
         lastMsg: m.data?.[0]?.created_at || null,
       });
     });

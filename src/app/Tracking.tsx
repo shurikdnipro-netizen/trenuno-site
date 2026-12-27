@@ -4,6 +4,7 @@ import { api, dayLabel, errText, notify, sb, timeLabel, today, uploadPhoto, type
 import { Empty, Icon, Photo, PhotoPick, Sheet, Spinner, toast, WeightChart } from './ui';
 import { lang, locale, t } from './i18n';
 import { mealName } from './i18n-core';
+import { DEFAULT_WATER, EMPTY_NORMS, loadNorms, NormsSheet, type Norms } from './Norms';
 
 export const MEAL_TYPES = ['Сніданок', 'Обід', 'Вечеря', 'Перекус'];
 export const mealLabel = (m: string) => mealName(lang, m);
@@ -117,6 +118,10 @@ export function FoodDiary(props: { clientId: string; asSpecialist: boolean; plan
   const [n, setN] = useState(0);
   const [adding, setAdding] = useState<string | null>(null);
   const [extra, setExtra] = useState<Record<string, number>>({});
+  const [norms, setNorms] = useState<Norms>(EMPTY_NORMS);
+  const [water, setWater] = useState<Record<string, number>>({});
+  const [specPlans, setSpecPlans] = useState<Plan[]>([]);
+  const [editNorm, setEditNorm] = useState<'food' | 'water' | null>(null);
   useEffect(() => {
     sb.from('food_logs')
       .select('*')
@@ -125,17 +130,69 @@ export function FoodDiary(props: { clientId: string; asSpecialist: boolean; plan
       .order('created_at', { ascending: true })
       .limit(300)
       .then(({ data }) => setItems((data || []) as FoodLog[]));
+    sb.from('water_days')
+      .select('day,ml')
+      .eq('client_id', props.clientId)
+      .gte('day', shiftDay(today(), -15))
+      .then(({ data }) => setWater(Object.fromEntries((data || []).map((x) => [x.day, x.ml]))));
   }, [props.clientId, props.reload, n]);
+  useEffect(() => {
+    loadNorms(props.clientId).then(setNorms);
+    // Фахівцю меню клієнта не передають — беремо активні меню всіх зв'язків клієнта, які він бачить.
+    if (!props.plans)
+      sb.from('links')
+        .select('id')
+        .eq('client_id', props.clientId)
+        .then(({ data }) =>
+          sb
+            .from('plans')
+            .select('*')
+            .eq('kind', 'meal')
+            .eq('active', true)
+            .in('link_id', (data || []).map((l) => l.id))
+            .then(({ data: p }) => setSpecPlans((p || []) as Plan[])),
+        );
+  }, [props.clientId, props.reload]);
   if (!items) return <Spinner />;
 
   const t0 = today();
   const days = Array.from({ length: 7 }, (_, i) => shiftDay(t0, i - 6));
-  const has = new Set(items.map((f) => localDay(f.created_at)));
   const mine = items.filter((f) => localDay(f.created_at) === day);
-  const plans = props.plans || [];
-  const target = plans.map((p) => (p.data as MealData).target).find((x) => x) || null;
+  const plans = props.plans || specPlans;
+  const target = norms.kcal || plans.map((p) => (p.data as MealData).target).find((x) => x) || null;
   const known = mine.filter((f) => f.kcal?.total?.kcal != null);
-  const sum = (k: 'kcal' | 'protein' | 'fat' | 'carbs') => Math.round(known.reduce((a, f) => a + (Number(f.kcal!.total[k]) || 0), 0));
+  const sumOf = (list: FoodLog[], k: 'kcal' | 'protein' | 'fat' | 'carbs') =>
+    list.reduce((a, f) => a + (f.kcal?.total?.kcal != null ? Number(f.kcal.total[k]) || 0 : 0), 0);
+  const sum = (k: 'kcal' | 'protein' | 'fat' | 'carbs') => Math.round(sumOf(known, k));
+  // Позначка дня: повний (є сніданок, обід і вечеря або ≥ 80 % норми), частковий (є записи), порожній.
+  const byDay = (d: string) => items.filter((f) => localDay(f.created_at) === d);
+  const dayState = (d: string): 'full' | 'part' | '' => {
+    const l = byDay(d);
+    if (!l.length) return '';
+    const meals = new Set(l.map((f) => f.meal));
+    if (['Сніданок', 'Обід', 'Вечеря'].every((m) => meals.has(m))) return 'full';
+    if (target && sumOf(l, 'kcal') >= target * 0.8) return 'full';
+    return 'part';
+  };
+  // Середнє за 7 днів до сьогодні (сьогоднішній день ще не закінчився).
+  const past = Array.from({ length: 7 }, (_, i) => shiftDay(t0, i - 7));
+  const pastKcal = past.map((d) => sumOf(byDay(d), 'kcal')).filter((k) => k > 0);
+  const avg = pastKcal.length ? Math.round(pastKcal.reduce((a, b) => a + b, 0) / pastKcal.length) : 0;
+  const fullDays = past.filter((d) => dayState(d) === 'full').length;
+  const waterGoal = norms.water_ml || DEFAULT_WATER;
+  const ml = water[day] || 0;
+  const liters = (v: number) => (Math.round(v / 100) / 10).toLocaleString(locale());
+  const macros: [string, 'protein' | 'fat' | 'carbs', number | null, string][] = [
+    [t("Білки"), 'protein', norms.protein, 'p'],
+    [t("Жири"), 'fat', norms.fat, 'f'],
+    [t("Вуглеводи"), 'carbs', norms.carbs, 'c'],
+  ];
+  const pencil = (part: 'food' | 'water') =>
+    props.asSpecialist && (
+      <button class="icon-btn pencil" aria-label={t("Змінити норму")} onClick={() => setEditNorm(part)}>
+        <Icon n="edit" size={20} />
+      </button>
+    );
   const others = mine.filter((f) => !MEAL_TYPES.includes(f.meal) && !isSnackN(f.meal));
   // Додаткові перекуси: «Перекус 2», «Перекус 3»… (з записів цього дня + щойно додані кнопкою).
   const usedN = Math.max(1, ...mine.filter((f) => isSnackN(f.meal)).map((f) => Number(f.meal.split(' ')[1])));
@@ -160,31 +217,79 @@ export function FoodDiary(props: { clientId: string; asSpecialist: boolean; plan
             <button class={'day' + (d === day ? ' on' : '')} onClick={() => setDay(d)}>
               <small>{dt.toLocaleDateString(locale(), { weekday: 'short' })}</small>
               <b>{dt.getDate()}</b>
-              <i class={has.has(d) ? 'dot on' : 'dot'} />
+              <i class={'mark ' + dayState(d)} aria-label={dayState(d) === 'full' ? t("повний день") : dayState(d) ? t("частково") : t("немає записів")}>
+                {dayState(d) === 'full' ? '✓' : ''}
+              </i>
             </button>
           );
         })}
       </div>
 
-      {(known.length > 0 || target) && (
-        <div class="card day-sum">
-          <div class="row between">
-            <span>
-              <b class="big">≈ {sum('kcal')}</b> {target ? t("з {n} ккал", { n: target }) : t("ккал")}
-            </span>
-            {target && <span class="muted small">{t("залишок")} {Math.max(0, target - sum('kcal'))}</span>}
-          </div>
-          {target && (
-            <div class="bar">
-              <i style={{ width: `${Math.min(100, (sum('kcal') / target) * 100)}%` }} />
-            </div>
-          )}
-          <div class="muted small">
-            {t("Б")} {sum('protein')} {t("г")} · {t("Ж")} {sum('fat')} {t("г")} · {t("В")} {sum('carbs')} {t("г")}
-            {mine.length > known.length && ' · ' + t("пораховано {a} з {b} записів", { a: known.length, b: mine.length })}
-          </div>
+      <div class="card day-sum">
+        <div class="row between">
+          <b>{t("Енергетична норма")}</b>
+          {pencil('food')}
         </div>
-      )}
+        <div class="row between kcal-row">
+          <span>
+            <b class="big">{known.length ? `≈ ${sum('kcal')}` : '0'}</b> <span class="muted">{target ? t("з {n} ккал", { n: target }) : t("ккал")}</span>
+          </span>
+          {target && (
+            <span class="small right">
+              <span class="muted">{sum('kcal') > target ? t("понад норму") : t("залишок")}</span>
+              <br />
+              <b class={sum('kcal') > target ? 'coral-t' : ''}>{Math.abs(target - sum('kcal'))} {t("ккал")}</b>
+            </span>
+          )}
+        </div>
+        {target && (
+          <div class={'bar' + (sum('kcal') > target ? ' over' : '')}>
+            <i style={{ width: `${Math.min(100, (sum('kcal') / target) * 100)}%` }} />
+          </div>
+        )}
+        {!target && props.asSpecialist && <span class="muted small">{t("Норму ще не задано. Натисніть олівець.")}</span>}
+        <div class="macros">
+          {macros.map(([label, k, goal, cls]) => {
+            const v = sum(k);
+            const over = goal != null && v > goal;
+            return (
+              <div class="macro">
+                <span class="muted small">{label}</span>
+                <span>
+                  <b class={over ? 'coral-t' : ''}>{v}</b> <span class="muted small">{goal != null ? t("з {n} г", { n: goal }) : t("г")}</span>
+                </span>
+                {goal != null && (
+                  <div class={'mbar ' + cls + (over ? ' over' : '')}>
+                    <i style={{ width: `${Math.min(100, goal ? (v / goal) * 100 : 100)}%` }} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {mine.length > known.length && <span class="muted small">{t("пораховано {a} з {b} записів", { a: known.length, b: mine.length })}</span>}
+        {avg > 0 && (
+          <div class="avg7 muted small">
+            📈 {t("7 днів: {n} ккал у середньому", { n: avg })} · {t("повних днів: {n}", { n: fullDays })}
+          </div>
+        )}
+      </div>
+
+      <div class="card day-sum">
+        <div class="row between">
+          <b>{t("Норма води")}</b>
+          {pencil('water')}
+        </div>
+        <div class="row between">
+          <span class="muted">💧 {t("Вода")}</span>
+          <span>
+            <b>{liters(ml)}</b> <span class="muted">/ {t("{n} л", { n: liters(waterGoal) })}</span>
+          </span>
+        </div>
+        <div class="bar water">
+          <i style={{ width: `${Math.min(100, (ml / waterGoal) * 100)}%` }} />
+        </div>
+      </div>
 
       {sections.map((m) => {
         const list = m ? mine.filter((f) => f.meal === m) : others;
@@ -217,6 +322,18 @@ export function FoodDiary(props: { clientId: string; asSpecialist: boolean; plan
         <button class="btn ghost wide add-snack" onClick={() => setExtra({ ...extra, [day]: snackN + 1 })}>
           <Icon n="plus" /> {t("Додати ще перекус")}
         </button>
+      )}
+      {editNorm && (
+        <NormsSheet
+          clientId={props.clientId}
+          norms={norms}
+          part={editNorm}
+          onClose={() => setEditNorm(null)}
+          onSaved={(x) => {
+            setNorms(x);
+            setEditNorm(null);
+          }}
+        />
       )}
       {adding && (
         <AddFood
