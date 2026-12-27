@@ -15,6 +15,7 @@
 Власний Mac не потрібен, збирає GitHub Actions:
 
 - **Mobile build** — на кожен PR: збирає обидві версії й запускає їх на емуляторах. В Artifacts лежить APK.
+- Codemagic (`codemagic.yaml` у корені): та сама перевірка для iPhone на їхніх Mac, коли GitHub не дає машини `xcode-27`. Безкоштовно 250 хвилин на місяць.
 - **Mobile release** — вручну з `main`: iPhone-версія йде в TestFlight, для Google Play з'являється файл `.aab`.
 
 Перед новою версією змініть `versionName` у `android/app/build.gradle` і `MARKETING_VERSION` у `ios/App/App.xcodeproj/project.pbxproj`.
