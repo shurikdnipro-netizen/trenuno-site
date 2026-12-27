@@ -877,6 +877,14 @@ async function demoClient(request: Request, env: AppEnv): Promise<Response> {
     // До повторного запуску beta.sql таблиці норм може ще не бути — демо все одно створюється.
     post('client_norms', { client_id: cid, kcal: 1700, protein: 110, fat: 55, carbs: 190, water_ml: 2000, updated_by: me.id }).catch(() => null),
     post('checks', [20, 17, 13, 10, 6, 3, 1].map((d) => ({ plan_id: plan.id, client_id: cid, day: date(d), item_key: `d${d % 2}:done`, created_at: day(d) }))),
+    // Вага й повтори в підходах, щоб «Статистика» й рекорди не були порожні.
+    post(
+      'set_logs',
+      [20, 17, 13, 10, 6, 3, 1].flatMap((d, i) => {
+        const ex = d % 2 === 0 ? [ru ? 'приседания' : 'присідання', 40 + i * 2.5, 12] : [ru ? 'выпады' : 'випади', 8 + i, 10];
+        return [1, 2, 3].map((n) => ({ client_id: cid, plan_id: plan.id, day: date(d), exercise: ex[0], set_no: n, kg: ex[1], reps: (ex[2] as number) - (n === 3 ? 2 : 0), created_at: day(d) }));
+      }),
+    ).catch(() => null),
     post('water_days', [
       { client_id: cid, day: date(2), ml: 2000 },
       { client_id: cid, day: date(1), ml: 1500 },

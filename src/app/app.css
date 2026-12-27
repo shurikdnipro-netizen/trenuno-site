@@ -440,3 +440,56 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .norm-f { display: grid; gap: 4px; }
 .norm-f .row { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
 .norm-f input { flex: 1; width: auto; min-width: 0; }
+
+/* Тренування: Програма / Історія / Статистика */
+.subtabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 12px; }
+.subtabs button { border: 0; background: none; border-radius: 10px; padding: 9px 4px; font: inherit; font-weight: 600; font-size: 14px; color: var(--mut); position: relative; white-space: nowrap; }
+.subtabs button.on { background: #fff; color: var(--teal); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+.sub-n { font-weight: 500; }
+.sub-dot { position: absolute; top: 6px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
+.next-tag { font-style: normal; font-size: 11px; font-weight: 700; margin-left: 6px; padding: 2px 6px; border-radius: 99px; background: #FFEDD5; color: #C2410C; }
+.chip.on .next-tag { background: rgba(255, 255, 255, 0.25); color: #fff; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+.row.end { justify-content: flex-end; }
+.small-h { font-size: 15px; margin: 16px 0 8px; }
+.wk { padding: 0; overflow: hidden; }
+.wk-row { display: flex; gap: 12px; align-items: flex-start; width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; padding: 12px 14px; }
+.wk-row .grow { display: grid; gap: 2px; }
+.wk-date { display: grid; justify-items: center; min-width: 40px; }
+.wk-date b { font-size: 22px; line-height: 1.1; }
+.wk-date small { color: var(--mut); font-size: 12px; }
+.wk-tags { gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.tag { font-style: normal; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 99px; }
+.tag.rec { background: #FEF3C7; color: #92400E; }
+.tag.wait { background: #FFEDD5; color: #C2410C; }
+.tag.ok { background: var(--teal-bg); color: var(--teal); }
+.wk-more { display: grid; gap: 8px; padding: 0 14px 14px 66px; }
+.wk-ex { display: grid; }
+.wk-cm { background: var(--soft); border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; }
+.wk-more .btn { justify-self: start; }
+.wk-sum { display: grid; gap: 4px; }
+.wk-sum .tiles { margin: 6px 0; }
+.wk-sum .tiles > div { display: grid; }
+.wk-sum .big, .cal .big, .rec-card .big, .rec-top .big { font-size: 26px; }
+.cal { display: grid; gap: 8px; }
+.cal .row { align-items: center; gap: 2px; }
+.cal-hd { gap: 10px !important; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr) 34px; gap: 4px; text-align: center; }
+.cal-wd { font-size: 11px; color: var(--mut); text-transform: capitalize; }
+.cal-d { aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; font-size: 13px; position: relative; }
+.cal-d.out { color: #CBD5E1; }
+.cal-d.l1 { background: #CCFBF1; color: #115E59; font-weight: 700; }
+.cal-d.l2 { background: #5EEAD4; color: #134E4A; font-weight: 700; }
+.cal-d.l3 { background: var(--teal); color: #fff; font-weight: 700; }
+.cal-d.today { box-shadow: inset 0 0 0 2px var(--coral); }
+.cal-d.rec::after { content: '🏆'; position: absolute; top: -6px; right: -4px; font-size: 11px; }
+.cal-w { align-self: center; font-size: 12px; font-weight: 700; color: var(--mut); border: 1px solid var(--line); border-radius: 8px; padding: 4px 0; }
+.cal-w.on { color: var(--teal); border-color: var(--teal); }
+.tiles.three .tile b { font-size: 17px; white-space: normal; }
+.recs { display: grid; grid-auto-flow: column; grid-auto-columns: 78%; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.rec-card { display: grid; gap: 2px; text-align: left; font: inherit; color: inherit; margin: 0; background: linear-gradient(135deg, #F0FDFA, #fff); border-color: #99F6E4; }
+.ex-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; margin: 0 0 8px; }
+.ex-row .grow { display: grid; }
+.ex-sheet { display: grid; gap: 10px; }
+.rec-top { display: grid; gap: 2px; margin: 0; background: linear-gradient(135deg, #F0FDFA, #fff); }
+.report-img { width: 62%; justify-self: center; border-radius: 14px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.15); }

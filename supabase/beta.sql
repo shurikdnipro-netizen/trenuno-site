@@ -212,6 +212,18 @@ create table if not exists public.client_norms (
   updated_at timestamptz not null default now()
 );
 
+-- Відгук фахівця на виконане тренування (клієнт отримує його й у чат).
+create table if not exists public.workout_comments (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  plan_id uuid references public.plans (id) on delete set null,
+  day date not null,
+  author_id uuid not null references public.profiles (id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+create index if not exists workout_comments_client_idx on public.workout_comments (client_id, day);
+
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
   id uuid primary key default gen_random_uuid(),
@@ -517,6 +529,7 @@ alter table public.client_info enable row level security;
 alter table public.templates enable row level security;
 alter table public.spec_notes enable row level security;
 alter table public.client_norms enable row level security;
+alter table public.workout_comments enable row level security;
 alter table public.push_subs enable row level security;
 alter table public.tg_links enable row level security;
 alter table public.device_tokens enable row level security;
@@ -531,7 +544,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
 grant select, insert, update, delete on public.profiles, public.links, public.invites, public.messages,
-  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.client_info, public.templates, public.spec_notes, public.client_norms, public.push_subs, public.tg_links
+  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.client_info, public.templates, public.spec_notes, public.client_norms, public.workout_comments, public.push_subs, public.tg_links
   to authenticated;
 grant execute on function public.can_see_client(uuid), public.in_link(uuid), public.is_link_specialist(uuid),
   public.linked_with(uuid) to authenticated;
@@ -566,6 +579,22 @@ language sql security definer set search_path = public as $$
   update public.links set per_week = p_n where id = p_link and specialist_id = auth.uid();
 $$;
 revoke all on function public.set_per_week(uuid, integer) from public;
+
+-- Фахівець додає минуле тренування клієнта (було офлайн або забули відмітити).
+create or replace function public.spec_log_workout(p_plan uuid, p_day date, p_idx integer) returns void
+language plpgsql security definer set search_path = public as $$
+declare cid uuid;
+begin
+  select l.client_id into cid from plans p join links l on l.id = p.link_id
+   where p.id = p_plan and p.kind = 'workout' and l.specialist_id = auth.uid();
+  if cid is null then raise exception 'Немає доступу'; end if;
+  if p_day is null or p_day > current_date or p_day < current_date - 90 then raise exception 'Дата: не пізніше сьогодні і не раніше ніж 90 днів тому'; end if;
+  if p_idx is null or p_idx < 0 or p_idx > 30 then raise exception 'Оберіть день програми'; end if;
+  insert into checks (plan_id, client_id, day, item_key) values (p_plan, cid, p_day, 'd' || p_idx || ':done')
+  on conflict do nothing;
+end $$;
+revoke all on function public.spec_log_workout(uuid, date, integer) from public;
+grant execute on function public.spec_log_workout(uuid, date, integer) to authenticated;
 grant execute on function public.set_per_week(uuid, integer) to authenticated;
 
 drop policy if exists links_select on public.links;
@@ -714,6 +743,16 @@ drop policy if exists client_norms_write on public.client_norms;
 create policy client_norms_write on public.client_norms for all to authenticated
   using (exists (select 1 from links l where l.client_id = client_norms.client_id and l.specialist_id = auth.uid()))
   with check (exists (select 1 from links l where l.client_id = client_norms.client_id and l.specialist_id = auth.uid()));
+drop policy if exists workout_comments_select on public.workout_comments;
+create policy workout_comments_select on public.workout_comments for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists workout_comments_insert on public.workout_comments;
+create policy workout_comments_insert on public.workout_comments for insert to authenticated
+  with check (author_id = auth.uid()
+    and exists (select 1 from links l where l.client_id = workout_comments.client_id and l.specialist_id = auth.uid()));
+drop policy if exists workout_comments_delete on public.workout_comments;
+create policy workout_comments_delete on public.workout_comments for delete to authenticated
+  using (author_id = auth.uid());
 drop policy if exists spec_notes_own on public.spec_notes;
 create policy spec_notes_own on public.spec_notes for all to authenticated
   using (exists (select 1 from public.links l where l.id = link_id and l.specialist_id = auth.uid()))

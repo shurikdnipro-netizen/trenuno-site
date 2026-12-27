@@ -6,6 +6,7 @@ import { MealView, PlanEditor, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { ClientInfoCard } from './About';
 import { SpecOverview } from './SpecOverview';
+import { WorkoutSection } from './WorkoutStats';
 import { FoodDiary, mealLabel, WeightPanel } from './Tracking';
 import { fmtMoney, PackagePanel, payStatus, PaymentsPanel, pkgLeft } from './Payments';
 import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
@@ -568,7 +569,7 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
       </nav>
       {tab === 'overview' && <SpecOverview link={row.link} client={row.client} />}
       {tab === 'chat' && <Chat linkId={row.link.id} clientId={row.client.id} meId={me.id} otherName={firstName(row.client.full_name)} />}
-      {tab === 'workout' && <PlansTab row={row} kind="workout" />}
+      {tab === 'workout' && <WorkoutSection row={row} program={<PlansTab row={row} kind="workout" />} />}
       {tab === 'food' && (
         <div class="page">
           <PlansTab row={row} kind="meal" />
@@ -642,7 +643,7 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
   const active = plans.find((p) => p.active);
   const old = plans.filter((p) => !p.active);
   return (
-    <div class={isW ? 'page' : ''}>
+    <div>
       {isW && <PerWeek row={props.row} />}
       <div class="plans-hd">
         <h2 class="sec">{isW ? t("Програма тренувань") : t("Меню")}</h2>
@@ -766,7 +767,7 @@ function PerWeek(props: { row: ClientRow }) {
         <span class="grow">
           <b>{t("Тренувань на тиждень")}</b>
           <span class="muted small">
-            {n ? t("Цього тижня виконано {d} з {n}", { d: done ?? '…', n }) : t("Скільки домовились з {name}", { name: firstName(props.row.client.full_name) })}
+            {n ? t("Цього тижня виконано {d} з {n}", { d: done ?? '…', n }) : t("Скільки тренувань домовились")}
           </span>
         </span>
         <span class={n ? 'pw-n' : 'teal-t'}>{n ? `${done ?? '…'} / ${n}` : t("Вказати")}</span>
