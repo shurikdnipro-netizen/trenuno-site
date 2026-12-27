@@ -5,6 +5,7 @@ import { api, config, disablePushHere, enablePush, errText, isIOS, isStandalone,
 import { Icon, LangSwitch, PhotoPick, privacyUrl, Sheet, toast } from './ui';
 import { lang, t } from './i18n';
 import { ClientAbout } from './About';
+import { NewsRow } from './News';
 
 export function Profile(props: { me: P; onChanged: () => void }) {
   const { me } = props;
@@ -90,6 +91,8 @@ export function Profile(props: { me: P; onChanged: () => void }) {
 
       <HelpCard me={me} />
 
+      <NewsRow />
+
       <button
         class="btn ghost wide"
         onClick={async () => {
@@ -174,6 +177,56 @@ function Notifications(props: { me: P }) {
         </div>
       )}
       {config.bot && <p class="muted small">{t("Telegram дублює сповіщення, щоб ви точно нічого не пропустили. Відповідати можна тут, у застосунку.")}</p>}
+      <NotifyKinds me={props.me} />
+    </div>
+  );
+}
+
+// Про що повідомляти. Зберігається в user_metadata.notify_off, сервер це враховує.
+function NotifyKinds(props: { me: P }) {
+  const [off, setOff] = useState<string[] | null>(null);
+  useEffect(() => {
+    sb.auth.getUser().then(({ data }) => {
+      const v = data.user?.user_metadata?.notify_off;
+      setOff(Array.isArray(v) ? v.map(String) : []);
+    });
+  }, []);
+  if (!off) return null;
+  const kinds: [string, string][] =
+    props.me.role === 'specialist'
+      ? [
+          ['food', t("Клієнт додав їжу")],
+          ['weight', t("Клієнт записав вагу")],
+          ['workout', t("Клієнт виконав тренування")],
+          ['pay', t("Оплати")],
+        ]
+      : [
+          ['plan', t("Нова програма чи меню")],
+          ['comment', t("Коментарі до тарілок")],
+          ['pay', t("Оплати й нагадування")],
+        ];
+  async function toggle(k: string, on: boolean) {
+    const next = on ? off!.filter((x) => x !== k) : [...off!, k];
+    setOff(next);
+    const { error } = await sb.auth.updateUser({ data: { notify_off: next } });
+    if (error) {
+      toast(errText(error));
+      setOff(off);
+    }
+  }
+  return (
+    <div class="notify-kinds">
+      <span class="muted small">{t("Про що повідомляти")}</span>
+      <label class="check-row">
+        <input type="checkbox" checked disabled />
+        <span>{t("Повідомлення в чаті")}</span>
+      </label>
+      {kinds.map(([k, l]) => (
+        <label class="check-row">
+          <input type="checkbox" checked={!off.includes(k)} onChange={(e) => toggle(k, (e.target as HTMLInputElement).checked)} />
+          <span>{l}</span>
+        </label>
+      ))}
     </div>
   );
 }
