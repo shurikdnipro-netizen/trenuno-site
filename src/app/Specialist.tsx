@@ -4,7 +4,7 @@ import { Chat } from './Chat';
 import { errText, firstName, sb, whenLabel, type Check, type FoodLog, type Link, type Package, type Payment, type Plan, type Profile as P, type Weight } from './lib';
 import { MealView, PlanEditor, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
-import { FoodList, WeightPanel } from './Tracking';
+import { FoodDiary, mealLabel, WeightPanel } from './Tracking';
 import { fmtMoney, PackagePanel, payStatus, PaymentsPanel, pkgLeft } from './Payments';
 import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
 import { locale, t } from './i18n';
@@ -495,8 +495,8 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
       {tab === 'food' && (
         <div class="page">
           <PlansTab row={row} kind="meal" />
-          <h2 class="sec">{t("Фото тарілок")}</h2>
-          <FoodList clientId={row.client.id} asSpecialist />
+          <h2 class="sec">{t("Щоденник харчування")}</h2>
+          <FoodDiary clientId={row.client.id} asSpecialist />
         </div>
       )}
       {tab === 'pay' && (
@@ -678,7 +678,7 @@ function Feed(props: { me: P; rows: ClientRow[] | null }) {
                 </div>
                 {i.kind === 'food' && (
                   <div>
-                    🍽 {t(i.f.meal)}
+                    🍽 {mealLabel(i.f.meal)}
                     {i.f.kcal && <span class="muted"> · ≈ {i.f.kcal.total.kcal} {t("ккал")}</span>}
                     {i.f.note && <span class="muted"> · {i.f.note}</span>}
                     {i.f.comment ? <span class="ok small"> {t("· прокоментовано")}</span> : <span class="coral-t small"> {t("· чекає коментаря")}</span>}
