@@ -10,6 +10,7 @@ import { Onboarding } from './Onboarding';
 import { AddFood, AddWeight, FoodDiary, WeightPanel } from './Tracking';
 import { Avatar, Empty, go, Icon, PhotoPick, Spinner, useHash } from './ui';
 import { locale, t } from './i18n';
+import { ReportButton } from './Safety';
 
 interface Spec {
   link: Link;
@@ -311,6 +312,7 @@ function ChatPage(props: { me: P; specs: Spec[]; linkId?: string }) {
             <b class="one-line">{s.spec.full_name}</b>
             <div class="muted small">{s.spec.spec_mode === 'nutri' ? t("нутриціолог") : s.spec.spec_mode === 'trainer' ? t("тренер") : t("тренер і нутриціолог")}</div>
           </div>
+          <ReportButton linkId={s.link.id} name={s.spec.full_name} canLeave />
         </header>
         <Chat linkId={s.link.id} clientId={props.me.id} meId={props.me.id} otherName={firstName(s.spec.full_name)} />
       </div>

@@ -9,6 +9,8 @@ import { FoodDiary, mealLabel, WeightPanel } from './Tracking';
 import { fmtMoney, PackagePanel, payStatus, PaymentsPanel, pkgLeft } from './Payments';
 import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
 import { locale, t } from './i18n';
+import { native } from './platform';
+import { ReportButton } from './Safety';
 
 interface ClientRow {
   link: Link;
@@ -373,8 +375,8 @@ function InviteSheet(props: { me: P; onClose: () => void }) {
             >
               <Icon n="copy" size={18} /> {t("Копіювати")}
             </button>
-            {'share' in navigator && (
-              <button class="btn ghost" onClick={() => navigator.share({ text: inv.text }).catch(() => {})}>
+            {(native || 'share' in navigator) && (
+              <button class="btn ghost" onClick={() => (native ? native.share(inv.text) : navigator.share({ text: inv.text })).catch(() => {})}>
                 <Icon n="share" size={18} /> {t("Інше")}
               </button>
             )}
@@ -480,6 +482,7 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
         </a>
         <Avatar name={row.client.full_name} size={36} />
         <b class="grow one-line">{row.client.full_name || t("Клієнт")}</b>
+        <ReportButton linkId={row.link.id} name={row.client.full_name || t("Клієнт")} />
         <ClientMenu row={row} />
       </header>
       <nav class="seg">

@@ -42,3 +42,8 @@ Astro, статичний сайт. Хостинг: Cloudflare Pages.
 
 Локально: `npx supabase start`, `psql … -f supabase/beta.sql`, файл `.dev.vars` з тими ж змінними,
 `npm run build && npx wrangler dev`.
+
+## Мобільний застосунок (App Store, Google Play)
+
+Папка `mobile/`, див. `mobile/README.md`. Інтерфейс спільний із `/app/`, тож у `src/app/` адреси сервера й сторінок
+беріть через `siteUrl()` / `HOME` з `src/app/platform.ts`, а можливості телефона через `native`.

@@ -1,0 +1,14 @@
+/* Лише для мобільного застосунку: екран займає весь телефон, тож лишаємо місце під годинник і «чубчик». */
+:root { font-family: 'Onest Variable', system-ui, sans-serif; }
+body.native { font-family: 'Onest Variable', system-ui, -apple-system, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.native input, body.native textarea, body.native .msg-text, body.native .pay-info-text, body.native .invite-code, body.native .login-code { -webkit-user-select: text; user-select: text; }
+body.native .page { padding-top: calc(18px + env(safe-area-inset-top)); }
+body.native .auth { padding-top: calc(28px + env(safe-area-inset-top)); }
+body.native .sheet { max-height: calc(92dvh - env(safe-area-inset-top)); }
+/* Під прокруткою вміст не має просвічувати крізь годинник. */
+body.native::before { content: ''; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); background: #fff; z-index: 30; }
+/* Коли відкрита клавіатура, нижнє меню ховаємо. */
+body.native.kb .tabbar { display: none; }
+body.native.kb .shell { padding-bottom: 0; }
+body.native.kb .shell.in-chat .composer { bottom: 0; }
+body.native.kb .shell.in-chat .card-page { min-height: 100dvh; }

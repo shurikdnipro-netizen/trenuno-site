@@ -2,8 +2,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { acceptInvite } from './Auth';
 import { api, config, disablePushHere, enablePush, errText, isIOS, isStandalone, pushState, sb, uploadPhoto, type Profile as P } from './lib';
-import { Icon, LangSwitch, PhotoPick, privacyUrl, Sheet, toast } from './ui';
+import { Icon, LangSwitch, PhotoPick, privacyUrl, Sheet, termsUrl, toast } from './ui';
 import { lang, t } from './i18n';
+import { native } from './platform';
+import { DeleteAccount, sendSupport } from './Safety';
 import { ClientAbout } from './About';
 import { NewsRow } from './News';
 
@@ -106,11 +108,17 @@ export function Profile(props: { me: P; onChanged: () => void }) {
         {t("Вийти")}
       </button>
       <p class="muted small center">
-        {t("Trenuno бета · питання й ідеї: hello@trenuno.com")} ·{' '}
+        {native ? t("Питання й ідеї: hello@trenuno.com") : t("Trenuno бета · питання й ідеї: hello@trenuno.com")} ·{' '}
         <a href={privacyUrl()} target="_blank" rel="noopener">
           {t("Політика приватності")}
+        </a>{' '}
+        ·{' '}
+        <a href={termsUrl()} target="_blank" rel="noopener">
+          {t("Умови користування")}
         </a>
       </p>
+      <p class="muted small center">{t("Trenuno не замінює лікаря. Перед зміною тренувань чи харчування порадьтеся з лікарем.")}</p>
+      <DeleteAccount me={me} />
     </div>
   );
 }
@@ -318,6 +326,12 @@ function HelpSheet(props: { me: P; onClose: () => void }) {
         const path = await uploadPhoto(props.me.id, 'support', file);
         const { data } = await sb.storage.from('media').createSignedUrl(path, 60 * 60 * 24 * 30);
         shot = data?.signedUrl || path;
+      }
+      if (native) {
+        await sendSupport({ kind: 'help', text: text.trim(), contact: contact.trim(), shot });
+        toast(t("Надіслано! Ми відповімо якнайшвидше."));
+        props.onClose();
+        return;
       }
       const res = await fetch(HELP_ENDPOINT, {
         method: 'POST',

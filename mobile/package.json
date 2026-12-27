@@ -1,0 +1,33 @@
+{
+  "name": "trenuno-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Trenuno для App Store і Google Play (Capacitor). Інтерфейс спільний із /app/: ../src/app",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "vite build",
+    "sync": "vite build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor-firebase/messaging": "^9.0.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/camera": "^9.0.2",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@fontsource-variable/onest": "^6.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@preact/preset-vite": "^2.10.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
