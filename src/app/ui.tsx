@@ -221,6 +221,7 @@ export function Avatar(props: { name: string; size?: number }) {
   const n = (props.name || '?').trim();
   const letters = n
     .split(/\s+/)
+    .filter((w) => /^\p{L}/u.test(w))
     .slice(0, 2)
     .map((w) => w[0] || '')
     .join('')
