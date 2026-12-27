@@ -251,3 +251,29 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .pay-amount input { flex: 1; min-width: 0; }
 .pay-amount .chips { padding: 0; }
 .pay-all { display: block; text-align: right; margin: -4px 2px 8px; text-decoration: none; }
+
+/* Підходи: вага й повтори, «минулого разу» */
+.ex-last { font-size: 14px; color: var(--mut); margin-top: 4px; }
+.ex-last b { color: var(--ink); font-weight: 600; }
+.sets { display: grid; gap: 6px; margin-top: 8px; }
+.set-row { display: grid; grid-template-columns: 22px 1fr auto 1fr; gap: 6px; align-items: center; }
+.set-row input { padding: 6px 8px; min-height: 40px; text-align: center; min-width: 0; }
+.set-no { font-weight: 700; color: var(--mut); text-align: center; }
+.sets .link { justify-self: start; }
+
+/* Пакет занять */
+.pkg { display: grid; gap: 8px; }
+.pkg.low { background: var(--coral-bg); border-color: #fed7aa; }
+.pkg.mini { display: block; padding: 10px 14px; }
+.pkg-count { font-size: 20px; font-weight: 700; }
+.pkg-bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.pkg-bar i { display: block; height: 100%; background: var(--teal); }
+.pkg.low .pkg-bar i { background: var(--coral); }
+.pkg-wrap { margin-bottom: 8px; }
+
+/* Ранкове зведення */
+.summary { display: grid; gap: 6px; }
+.sum-sec { border-top: 1px solid var(--line); padding-top: 6px; }
+.sum-hd { font-size: 13px; font-weight: 700; color: var(--mut); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
+.sum-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; color: inherit; text-decoration: none; font-size: 15px; }
+.sum-row span { text-align: right; }

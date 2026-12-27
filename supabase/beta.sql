@@ -119,6 +119,36 @@ create table if not exists public.payments (
 create index if not exists payments_link_idx on public.payments (link_id, due_date);
 create index if not exists payments_due_idx on public.payments (due_date) where paid_at is null;
 
+-- Фактична вага й повтори клієнта в кожному підході (щоб наступного разу бачити «минулого разу»).
+-- Вправу шукаємо за назвою, тож історія зберігається, навіть коли фахівець оновить програму.
+create table if not exists public.set_logs (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  plan_id uuid references public.plans (id) on delete set null,
+  day date not null default current_date,
+  exercise text not null check (length(exercise) between 1 and 120),
+  set_no smallint not null check (set_no between 1 and 20),
+  kg numeric(6, 2) check (kg >= 0 and kg < 1000),
+  reps smallint check (reps >= 0 and reps < 1000),
+  created_at timestamptz not null default now(),
+  unique (client_id, day, exercise, set_no)
+);
+create index if not exists set_logs_client_idx on public.set_logs (client_id, exercise, day desc);
+
+-- Пакет занять (напр. 12 тренувань): фахівець списує заняття вручну або автоматично,
+-- коли клієнт натискає «Завершити тренування». Активний пакет у клієнта один.
+create table if not exists public.packages (
+  id uuid primary key default gen_random_uuid(),
+  link_id uuid not null references public.links (id) on delete cascade,
+  title text not null default '' check (length(title) <= 80),
+  total smallint not null check (total between 1 and 500),
+  used smallint not null default 0 check (used >= 0),
+  auto_deduct boolean not null default true,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists packages_link_idx on public.packages (link_id, created_at desc);
+
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
   id uuid primary key default gen_random_uuid(),
@@ -330,6 +360,35 @@ drop trigger if exists payments_reset on public.payments;
 create trigger payments_reset before update on public.payments
   for each row execute function public.payments_reset_reminders();
 
+-- Новий пакет закриває попередній.
+create or replace function public.packages_single_active() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.active then
+    update packages set active = false where link_id = new.link_id and id <> new.id and active;
+  end if;
+  return new;
+end $$;
+drop trigger if exists packages_single on public.packages;
+create trigger packages_single after insert on public.packages
+  for each row execute function public.packages_single_active();
+
+-- Клієнт завершив тренування → списати заняття з активного пакета (якщо ввімкнено автосписання).
+create or replace function public.packages_auto_deduct() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.item_key like '%:done' then
+    update packages pk set used = pk.used + 1
+      from plans p
+     where p.id = new.plan_id and pk.link_id = p.link_id
+       and pk.active and pk.auto_deduct and pk.used < pk.total;
+  end if;
+  return new;
+end $$;
+drop trigger if exists checks_package on public.checks;
+create trigger checks_package after insert on public.checks
+  for each row execute function public.packages_auto_deduct();
+
 -- Позначити повідомлення в чаті прочитаними.
 create or replace function public.mark_read(p_link uuid) returns void
 language sql security definer set search_path = public as $$
@@ -355,6 +414,8 @@ alter table public.checks enable row level security;
 alter table public.weights enable row level security;
 alter table public.food_logs enable row level security;
 alter table public.payments enable row level security;
+alter table public.set_logs enable row level security;
+alter table public.packages enable row level security;
 alter table public.push_subs enable row level security;
 alter table public.tg_links enable row level security;
 alter table public.app_secrets enable row level security;
@@ -367,7 +428,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
 grant select, insert, update, delete on public.profiles, public.links, public.invites, public.messages,
-  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.push_subs, public.tg_links
+  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.push_subs, public.tg_links
   to authenticated;
 grant execute on function public.can_see_client(uuid), public.in_link(uuid), public.is_link_specialist(uuid),
   public.linked_with(uuid) to authenticated;
@@ -479,6 +540,31 @@ create policy payments_delete on public.payments for delete to authenticated
 revoke insert, update on public.payments from authenticated;
 grant insert (link_id, amount, currency, due_date, title, pay_info, repeat_monthly) on public.payments to authenticated;
 grant update (amount, currency, due_date, title, pay_info, repeat_monthly) on public.payments to authenticated;
+
+-- Підходи: клієнт записує свої, фахівці клієнта бачать.
+drop policy if exists set_logs_select on public.set_logs;
+create policy set_logs_select on public.set_logs for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists set_logs_write on public.set_logs;
+create policy set_logs_write on public.set_logs for all to authenticated
+  using (client_id = auth.uid()) with check (client_id = auth.uid());
+
+-- Пакети занять: бачать обидва, змінює фахівець.
+drop policy if exists packages_select on public.packages;
+create policy packages_select on public.packages for select to authenticated
+  using (in_link(link_id));
+drop policy if exists packages_insert on public.packages;
+create policy packages_insert on public.packages for insert to authenticated
+  with check (is_link_specialist(link_id));
+drop policy if exists packages_update on public.packages;
+create policy packages_update on public.packages for update to authenticated
+  using (is_link_specialist(link_id)) with check (is_link_specialist(link_id));
+drop policy if exists packages_delete on public.packages;
+create policy packages_delete on public.packages for delete to authenticated
+  using (is_link_specialist(link_id));
+revoke insert, update on public.packages from authenticated;
+grant insert (link_id, title, total, used, auto_deduct) on public.packages to authenticated;
+grant update (title, total, used, auto_deduct, active) on public.packages to authenticated;
 
 -- Push-підписки: лише свої.
 drop policy if exists push_own on public.push_subs;

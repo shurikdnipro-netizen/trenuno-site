@@ -388,14 +388,25 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
     note = (L) => ({ title, body: L('💬 Коментар до тарілки: {text}', { text: short(f.comment, 100) }), url: '/app/#food', tag: `comment-${id}` });
   } else if (b.type === 'workout_done') {
     // id = plan id
-    const p = (await sbJson<{ title: string; links: { specialist_id: string; client_id: string } }[]>(
+    const p = (await sbJson<{ title: string; link_id: string; links: { specialist_id: string; client_id: string } }[]>(
       env,
-      `/rest/v1/plans?id=eq.${id}&select=title,links(specialist_id,client_id)`,
+      `/rest/v1/plans?id=eq.${id}&select=title,link_id,links(specialist_id,client_id)`,
     ))[0];
     if (!p || p.links.client_id !== me.id) return fail('Немає доступу.', 403);
     to = [p.links.specialist_id];
     const title = await name(me.id);
-    note = (L) => ({ title, body: L('✅ Тренування виконано'), url: `/app/#client/${me.id}/workout`, tag: `done-${id}` });
+    const pkg = (await sbJson<{ total: number; used: number }[]>(
+      env,
+      `/rest/v1/packages?link_id=eq.${p.link_id}&active=is.true&select=total,used`,
+    ))[0];
+    note = (L) => ({
+      title,
+      body:
+        L('✅ Тренування виконано') +
+        (pkg ? ' · ' + L('у пакеті залишилось {left} з {total}', { left: Math.max(0, pkg.total - pkg.used), total: pkg.total }) : ''),
+      url: `/app/#client/${me.id}/workout`,
+      tag: `done-${id}`,
+    });
   } else if (b.type === 'payment_new' || b.type === 'payment_confirmed' || b.type === 'payment_marked') {
     const pay = await loadPayment(env, id);
     if (!pay) return fail('Немає доступу.', 403);

@@ -96,6 +96,27 @@ export interface Payment {
   paid_at: string | null;
   created_at: string;
 }
+export interface SetLog {
+  id: string;
+  client_id: string;
+  plan_id: string | null;
+  day: string;
+  exercise: string;
+  set_no: number;
+  kg: number | null;
+  reps: number | null;
+  created_at: string;
+}
+export interface Package {
+  id: string;
+  link_id: string;
+  title: string;
+  total: number;
+  used: number;
+  auto_deduct: boolean;
+  active: boolean;
+  created_at: string;
+}
 export interface Check {
   id: string;
   plan_id: string;

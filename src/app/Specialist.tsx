@@ -1,11 +1,11 @@
 // Кабінет фахівця: клієнти, запрошення, картка клієнта (чат, програма, меню, прогрес), стрічка звітів.
 import { useEffect, useState } from 'preact/hooks';
 import { Chat } from './Chat';
-import { errText, firstName, sb, whenLabel, type Check, type FoodLog, type Link, type Payment, type Plan, type Profile as P, type Weight } from './lib';
+import { errText, firstName, sb, whenLabel, type Check, type FoodLog, type Link, type Package, type Payment, type Plan, type Profile as P, type Weight } from './lib';
 import { MealView, PlanEditor, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { FoodList, WeightPanel } from './Tracking';
-import { fmtMoney, payStatus, PaymentsPanel } from './Payments';
+import { fmtMoney, PackagePanel, payStatus, PaymentsPanel, pkgLeft } from './Payments';
 import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
 import { locale, t } from './i18n';
 
@@ -125,6 +125,7 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
         </button>
       </div>
       <InstallHint />
+      {props.rows && props.rows.length > 0 && <Summary rows={props.rows} />}
       {!props.rows ? (
         <Spinner />
       ) : !props.rows.length ? (
@@ -160,6 +161,142 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
             props.onChanged();
           }}
         />
+      )}
+    </div>
+  );
+}
+
+// ---------- Ранкове зведення: хто що записав, хто пропав, хто не заплатив ----------
+interface Act { food: number; weight: number; done: number; last: string | null }
+
+function Summary(props: { rows: ClientRow[] }) {
+  const [data, setData] = useState<{ act: Record<string, Act>; pk: Package[]; waiting: number } | null>(null);
+  const ids = props.rows.map((r) => r.client.id);
+  const links = props.rows.map((r) => r.link.id);
+  useEffect(() => {
+    const since = new Date(Date.now() - 14 * 864e5).toISOString();
+    Promise.all([
+      sb.from('food_logs').select('client_id,created_at,comment').in('client_id', ids).gte('created_at', since).limit(1000),
+      sb.from('weights').select('client_id,created_at').in('client_id', ids).gte('created_at', since).limit(500),
+      sb.from('checks').select('client_id,created_at').in('client_id', ids).gte('created_at', since).like('item_key', '%:done').limit(500),
+      sb.from('messages').select('sender_id,created_at').in('link_id', links).in('sender_id', ids).gte('created_at', since).limit(1000),
+      sb.from('packages').select('*').in('link_id', links).eq('active', true),
+    ]).then(([f, w, c, m, pk]) => {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      y.setHours(0, 0, 0, 0);
+      const from = y.toISOString();
+      const act: Record<string, Act> = {};
+      const a = (id: string) => (act[id] ||= { food: 0, weight: 0, done: 0, last: null });
+      const seen = (id: string, at: string) => {
+        const x = a(id);
+        if (!x.last || at > x.last) x.last = at;
+      };
+      let waiting = 0;
+      for (const x of f.data || []) {
+        seen(x.client_id, x.created_at);
+        if (x.created_at >= from) a(x.client_id).food++;
+        if (x.created_at >= from && !x.comment) waiting++;
+      }
+      for (const x of w.data || []) {
+        seen(x.client_id, x.created_at);
+        if (x.created_at >= from) a(x.client_id).weight++;
+      }
+      for (const x of c.data || []) {
+        seen(x.client_id, x.created_at);
+        if (x.created_at >= from) a(x.client_id).done++;
+      }
+      for (const x of m.data || []) seen(x.sender_id, x.created_at);
+      setData({ act, pk: (pk.data || []) as Package[], waiting });
+    });
+  }, [ids.join(',')]);
+  if (!data) return null;
+
+  const days = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+  const nm = (r: ClientRow) => firstName(r.client.full_name) || t("Клієнт");
+  const wrote = props.rows.filter((r) => {
+    const x = data.act[r.client.id];
+    return x && x.food + x.weight + x.done > 0;
+  });
+  const quiet = props.rows
+    .filter((r) => days(r.link.created_at) >= 3)
+    .map((r) => ({ r, last: data.act[r.client.id]?.last || null }))
+    .filter((x) => !x.last || days(x.last) >= 3)
+    .sort((a, b) => (a.last || '').localeCompare(b.last || ''));
+  const pay = props.rows.filter((r) => r.pay && ['marked', 'overdue', 'today'].includes(payStatus(r.pay)));
+  const low = props.rows
+    .map((r) => ({ r, p: data.pk.find((p) => p.link_id === r.link.id) }))
+    .filter((x) => x.p && pkgLeft(x.p) <= 1);
+  const empty = !wrote.length && !quiet.length && !pay.length && !low.length && !data.waiting;
+
+  return (
+    <div class="card summary">
+      <div class="row between">
+        <b>☀️ {t("Зведення")}</b>
+        <span class="muted small">{t("вчора й сьогодні")}</span>
+      </div>
+      {empty && <p class="muted small">{t("Усе спокійно: нових звітів поки немає, боргів і закінчених пакетів теж.")}</p>}
+      {wrote.length > 0 && (
+        <div class="sum-sec">
+          <div class="sum-hd">{t("Записали")}</div>
+          {wrote.map((r) => {
+            const x = data.act[r.client.id];
+            return (
+              <a class="sum-row" href={`#client/${r.client.id}/${x.food ? 'food' : x.done ? 'workout' : 'progress'}`}>
+                <b>{nm(r)}</b>
+                <span>
+                  {x.food > 0 && `🍽 ${x.food} `}
+                  {x.weight > 0 && '⚖️ '}
+                  {x.done > 0 && `✅ ${x.done > 1 ? x.done : ''}`}
+                </span>
+              </a>
+            );
+          })}
+          {data.waiting > 0 && (
+            <a class="sum-row" href="#feed">
+              <span class="coral-t">{t("Чекають коментаря: {n} фото", { n: data.waiting })}</span>
+              <span>→</span>
+            </a>
+          )}
+        </div>
+      )}
+      {quiet.length > 0 && (
+        <div class="sum-sec">
+          <div class="sum-hd">{t("Давно без звітів")}</div>
+          {quiet.map(({ r, last }) => (
+            <a class="sum-row" href={`#client/${r.client.id}/chat`}>
+              <b>{nm(r)}</b>
+              <span class="muted">{last ? t("{n} дн. тому", { n: days(last) }) : t("ще жодного звіту")}</span>
+            </a>
+          ))}
+        </div>
+      )}
+      {pay.length > 0 && (
+        <div class="sum-sec">
+          <div class="sum-hd">{t("Оплата")}</div>
+          {pay.map((r) => {
+            const st = payStatus(r.pay!);
+            return (
+              <a class="sum-row" href={`#client/${r.client.id}/pay`}>
+                <b>{nm(r)}</b>
+                <span class={st === 'marked' ? 'teal-t' : 'coral-t'}>
+                  {st === 'marked' ? t("відмітив(-ла) {sum}", { sum: fmtMoney(r.pay!) }) : st === 'today' ? t("сьогодні {sum}", { sum: fmtMoney(r.pay!) }) : t("прострочено {sum}", { sum: fmtMoney(r.pay!) })}
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      )}
+      {low.length > 0 && (
+        <div class="sum-sec">
+          <div class="sum-hd">{t("Пакет закінчується")}</div>
+          {low.map(({ r, p }) => (
+            <a class="sum-row" href={`#client/${r.client.id}/pay`}>
+              <b>{nm(r)}</b>
+              <span class="coral-t">{pkgLeft(p!) === 0 ? t("занять не лишилось") : t("лишилось 1 заняття")}</span>
+            </a>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -364,6 +501,7 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
       )}
       {tab === 'pay' && (
         <div class="page">
+          <PackagePanel linkId={row.link.id} />
           <PaymentsPanel linkId={row.link.id} clientName={row.client.full_name} />
         </div>
       )}
