@@ -190,6 +190,112 @@ create table if not exists public.templates (
 );
 create index if not exists templates_spec_idx on public.templates (specialist_id);
 
+-- Нотатки фахівця про клієнта. Клієнт їх не бачить; важливі показуються в «Обережно».
+create table if not exists public.spec_notes (
+  id uuid primary key default gen_random_uuid(),
+  link_id uuid not null references public.links (id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  important boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists spec_notes_link_idx on public.spec_notes (link_id);
+
+-- Норми клієнта (калорії, БЖВ, вода). Ставить фахівець, клієнт бачить. Порожнє = не задано.
+create table if not exists public.client_norms (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  kcal integer check (kcal between 800 and 6000),
+  protein integer check (protein between 0 and 500),
+  fat integer check (fat between 0 and 400),
+  carbs integer check (carbs between 0 and 900),
+  water_ml integer check (water_ml between 500 and 6000),
+  updated_by uuid references public.profiles (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+-- Відгук фахівця на виконане тренування (клієнт отримує його й у чат).
+create table if not exists public.workout_comments (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  plan_id uuid references public.plans (id) on delete set null,
+  day date not null,
+  author_id uuid not null references public.profiles (id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+create index if not exists workout_comments_client_idx on public.workout_comments (client_id, day);
+
+-- Заміри тіла (обхвати, свої показники). Вагу зберігаємо окремо в weights.
+create table if not exists public.measures (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  day date not null default current_date,
+  kind text not null check (char_length(kind) between 1 and 40),
+  value numeric(7, 2) not null check (value > 0 and value < 10000),
+  created_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique (client_id, day, kind)
+);
+create index if not exists measures_client_idx on public.measures (client_id, kind, day);
+-- Що міряємо, свої показники, ціль ваги, день нагадування (1 — понеділок … 7 — неділя).
+create table if not exists public.measure_prefs (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  kinds text[] not null default '{}',
+  custom jsonb not null default '[]',
+  goal_kg numeric(5, 1) check (goal_kg between 30 and 300),
+  remind_dow smallint check (remind_dow between 1 and 7),
+  updated_at timestamptz not null default now()
+);
+-- Фото прогресу: додає клієнт, бачать його фахівці.
+create table if not exists public.body_photos (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  day date not null default current_date,
+  photo_path text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists body_photos_client_idx on public.body_photos (client_id, day);
+-- Згода клієнта: фахівець може зробити картку «До / після» з його результатом.
+alter table public.client_info add column if not exists share_ok boolean not null default false;
+
+-- Анкети від фахівця: питання, відповіді клієнта, коли переглянуто.
+create table if not exists public.questionnaires (
+  id uuid primary key default gen_random_uuid(),
+  link_id uuid not null references public.links (id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  questions jsonb not null default '[]',
+  answers jsonb,
+  sent_at timestamptz not null default now(),
+  answered_at timestamptz,
+  seen_at timestamptz
+);
+create index if not exists questionnaires_link_idx on public.questionnaires (link_id, sent_at desc);
+
+-- Тариф клієнта: назва, ціна, термін дії, автопродовження, заморозка.
+create table if not exists public.tariffs (
+  id uuid primary key default gen_random_uuid(),
+  link_id uuid not null references public.links (id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 80),
+  price numeric(12, 2) check (price >= 0 and price < 10000000),
+  currency text not null default 'UAH' check (currency in ('UAH', 'USD', 'EUR')),
+  starts_on date not null default current_date,
+  valid_until date,
+  auto_renew boolean not null default false,
+  months smallint check (months between 1 and 24),
+  frozen_from date,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists tariffs_link_idx on public.tariffs (link_id, created_at desc);
+-- Часткові оплати: скільки вже внесено і коли.
+alter table public.payments add column if not exists paid_amount numeric(12, 2) not null default 0;
+create table if not exists public.pay_entries (
+  id uuid primary key default gen_random_uuid(),
+  payment_id uuid not null references public.payments (id) on delete cascade,
+  amount numeric(12, 2) not null check (amount > 0),
+  created_at timestamptz not null default now()
+);
+create index if not exists pay_entries_payment_idx on public.pay_entries (payment_id);
+
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
   id uuid primary key default gen_random_uuid(),
@@ -400,11 +506,15 @@ begin
     raise exception 'Немає доступу';
   end if;
   if not p_paid then
-    update payments set paid_at = null, client_paid_at = null where id = p_id;
+    update payments set paid_at = null, client_paid_at = null, paid_amount = 0 where id = p_id;
+    delete from pay_entries where payment_id = p_id;
     return null;
   end if;
   if p.paid_at is not null then return null; end if;
-  update payments set paid_at = now() where id = p_id;
+  if p.amount > p.paid_amount then
+    insert into pay_entries (payment_id, amount) values (p_id, p.amount - p.paid_amount);
+  end if;
+  update payments set paid_at = now(), paid_amount = p.amount where id = p_id;
   if p.repeat_monthly and not exists (
     select 1 from payments where link_id = p.link_id and due_date = (p.due_date + interval '1 month')::date
   ) then
@@ -414,6 +524,39 @@ begin
   end if;
   return nid;
 end $$;
+
+-- Фахівець вносить оплату (можна частинами). Коли внесено всю суму, оплата закривається.
+create or replace function public.add_pay_entry(p_id uuid, p_amount numeric) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare p payments;
+begin
+  select * into p from payments where id = p_id for update;
+  if p.id is null or not exists (select 1 from links l where l.id = p.link_id and l.specialist_id = auth.uid()) then
+    raise exception 'Немає доступу';
+  end if;
+  if p.paid_at is not null then raise exception 'Цю оплату вже закрито'; end if;
+  if p_amount is null or p_amount <= 0 then raise exception 'Вкажіть суму'; end if;
+  if p.paid_amount + p_amount >= p.amount then
+    return confirm_payment(p_id, true);
+  end if;
+  insert into pay_entries (payment_id, amount) values (p_id, p_amount);
+  update payments set paid_amount = paid_amount + p_amount where id = p_id;
+  return null;
+end $$;
+revoke all on function public.add_pay_entry(uuid, numeric) from public;
+grant execute on function public.add_pay_entry(uuid, numeric) to authenticated;
+
+-- Клієнт відповідає на анкету.
+create or replace function public.answer_questionnaire(p_id uuid, p_answers jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if jsonb_typeof(p_answers) is distinct from 'array' or length(p_answers::text) > 20000 then raise exception 'Перевірте відповіді'; end if;
+  update questionnaires q set answers = p_answers, answered_at = now(), seen_at = null
+   where q.id = p_id and exists (select 1 from links l where l.id = q.link_id and l.client_id = auth.uid());
+  if not found then raise exception 'Немає доступу'; end if;
+end $$;
+revoke all on function public.answer_questionnaire(uuid, jsonb) from public;
+grant execute on function public.answer_questionnaire(uuid, jsonb) to authenticated;
 
 -- Якщо фахівець змінив дату оплати, нагадування надсилаються заново.
 create or replace function public.payments_reset_reminders() returns trigger language plpgsql as $$
@@ -493,6 +636,15 @@ alter table public.packages enable row level security;
 alter table public.water_days enable row level security;
 alter table public.client_info enable row level security;
 alter table public.templates enable row level security;
+alter table public.spec_notes enable row level security;
+alter table public.client_norms enable row level security;
+alter table public.workout_comments enable row level security;
+alter table public.measures enable row level security;
+alter table public.measure_prefs enable row level security;
+alter table public.body_photos enable row level security;
+alter table public.questionnaires enable row level security;
+alter table public.tariffs enable row level security;
+alter table public.pay_entries enable row level security;
 alter table public.push_subs enable row level security;
 alter table public.tg_links enable row level security;
 alter table public.device_tokens enable row level security;
@@ -507,7 +659,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
 grant select, insert, update, delete on public.profiles, public.links, public.invites, public.messages,
-  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.client_info, public.templates, public.push_subs, public.tg_links
+  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.client_info, public.templates, public.spec_notes, public.client_norms, public.workout_comments, public.measures, public.measure_prefs, public.body_photos, public.questionnaires, public.tariffs, public.pay_entries, public.push_subs, public.tg_links
   to authenticated;
 grant execute on function public.can_see_client(uuid), public.in_link(uuid), public.is_link_specialist(uuid),
   public.linked_with(uuid) to authenticated;
@@ -542,6 +694,22 @@ language sql security definer set search_path = public as $$
   update public.links set per_week = p_n where id = p_link and specialist_id = auth.uid();
 $$;
 revoke all on function public.set_per_week(uuid, integer) from public;
+
+-- Фахівець додає минуле тренування клієнта (було офлайн або забули відмітити).
+create or replace function public.spec_log_workout(p_plan uuid, p_day date, p_idx integer) returns void
+language plpgsql security definer set search_path = public as $$
+declare cid uuid;
+begin
+  select l.client_id into cid from plans p join links l on l.id = p.link_id
+   where p.id = p_plan and p.kind = 'workout' and l.specialist_id = auth.uid();
+  if cid is null then raise exception 'Немає доступу'; end if;
+  if p_day is null or p_day > current_date or p_day < current_date - 90 then raise exception 'Дата: не пізніше сьогодні і не раніше ніж 90 днів тому'; end if;
+  if p_idx is null or p_idx < 0 or p_idx > 30 then raise exception 'Оберіть день програми'; end if;
+  insert into checks (plan_id, client_id, day, item_key) values (p_plan, cid, p_day, 'd' || p_idx || ':done')
+  on conflict do nothing;
+end $$;
+revoke all on function public.spec_log_workout(uuid, date, integer) from public;
+grant execute on function public.spec_log_workout(uuid, date, integer) to authenticated;
 grant execute on function public.set_per_week(uuid, integer) to authenticated;
 
 drop policy if exists links_select on public.links;
@@ -681,6 +849,60 @@ create policy client_info_write on public.client_info for all to authenticated
 drop policy if exists templates_own on public.templates;
 create policy templates_own on public.templates for all to authenticated
   using (specialist_id = auth.uid()) with check (specialist_id = auth.uid());
+
+-- Нотатки: лише фахівець цього зв'язку.
+drop policy if exists client_norms_select on public.client_norms;
+create policy client_norms_select on public.client_norms for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists client_norms_write on public.client_norms;
+create policy client_norms_write on public.client_norms for all to authenticated
+  using (exists (select 1 from links l where l.client_id = client_norms.client_id and l.specialist_id = auth.uid()))
+  with check (exists (select 1 from links l where l.client_id = client_norms.client_id and l.specialist_id = auth.uid()));
+drop policy if exists workout_comments_select on public.workout_comments;
+create policy workout_comments_select on public.workout_comments for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists workout_comments_insert on public.workout_comments;
+create policy workout_comments_insert on public.workout_comments for insert to authenticated
+  with check (author_id = auth.uid()
+    and exists (select 1 from links l where l.client_id = workout_comments.client_id and l.specialist_id = auth.uid()));
+drop policy if exists workout_comments_delete on public.workout_comments;
+create policy workout_comments_delete on public.workout_comments for delete to authenticated
+  using (author_id = auth.uid());
+drop policy if exists measures_all on public.measures;
+create policy measures_all on public.measures for all to authenticated
+  using (can_see_client(client_id)) with check (can_see_client(client_id));
+drop policy if exists measure_prefs_all on public.measure_prefs;
+create policy measure_prefs_all on public.measure_prefs for all to authenticated
+  using (can_see_client(client_id)) with check (can_see_client(client_id));
+drop policy if exists body_photos_select on public.body_photos;
+create policy body_photos_select on public.body_photos for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists body_photos_own on public.body_photos;
+create policy body_photos_own on public.body_photos for insert to authenticated
+  with check (client_id = auth.uid());
+drop policy if exists body_photos_delete on public.body_photos;
+create policy body_photos_delete on public.body_photos for delete to authenticated
+  using (client_id = auth.uid());
+drop policy if exists questionnaires_select on public.questionnaires;
+create policy questionnaires_select on public.questionnaires for select to authenticated
+  using (in_link(link_id));
+drop policy if exists questionnaires_spec on public.questionnaires;
+create policy questionnaires_spec on public.questionnaires for all to authenticated
+  using (is_link_specialist(link_id)) with check (is_link_specialist(link_id));
+drop policy if exists tariffs_select on public.tariffs;
+create policy tariffs_select on public.tariffs for select to authenticated
+  using (in_link(link_id));
+drop policy if exists tariffs_spec on public.tariffs;
+create policy tariffs_spec on public.tariffs for all to authenticated
+  using (is_link_specialist(link_id)) with check (is_link_specialist(link_id));
+drop policy if exists pay_entries_select on public.pay_entries;
+create policy pay_entries_select on public.pay_entries for select to authenticated
+  using (exists (select 1 from payments p where p.id = payment_id and in_link(p.link_id)));
+revoke insert, update, delete on public.pay_entries from authenticated;
+drop policy if exists spec_notes_own on public.spec_notes;
+create policy spec_notes_own on public.spec_notes for all to authenticated
+  using (exists (select 1 from public.links l where l.id = link_id and l.specialist_id = auth.uid()))
+  with check (exists (select 1 from public.links l where l.id = link_id and l.specialist_id = auth.uid()));
 
 -- Push-підписки: лише свої.
 drop policy if exists push_own on public.push_subs;

@@ -397,7 +397,8 @@ export function WorkoutView(props: { plan: Plan; clientId: string; editable: boo
   const day = today();
   const [checks, setChecks] = useChecks(plan.id, day);
   const [di, setDi] = useState<number | null>(null);
-  const cur = di ?? nextDayIndex(plan, checks);
+  const next = nextDayIndex(plan, checks);
+  const cur = di ?? next;
   const d = data.days[cur] || data.days[0];
   const isDone = (k: string) => checks.some((c) => c.day === day && c.item_key === k);
   const dayDone = isDone(`d${cur}:done`);
@@ -429,6 +430,7 @@ export function WorkoutView(props: { plan: Plan; clientId: string; editable: boo
           {data.days.map((x, i) => (
             <button class={'chip' + (i === cur ? ' on' : '')} onClick={() => setDi(i)}>
               {x.name}
+              {i === next && data.days.length > 1 && <em class="next-tag">{isDone(`d${i}:done`) ? t("сьогодні") : t("наступне")}</em>}
             </button>
           ))}
         </div>

@@ -623,9 +623,10 @@ interface PayRow {
   client_paid_at: string | null;
   paid_at: string | null;
   remind_stage: number;
+  link_id: string;
   links: { specialist_id: string; client_id: string };
 }
-const PAY_SELECT = 'id,amount,currency,due_date,title,client_paid_at,paid_at,remind_stage,links(specialist_id,client_id)';
+const PAY_SELECT = 'id,link_id,amount,currency,due_date,title,client_paid_at,paid_at,remind_stage,links(specialist_id,client_id)';
 
 async function loadPayment(env: AppEnv, id: string): Promise<PayRow | null> {
   return (await sbJson<PayRow[]>(env, `/rest/v1/payments?id=eq.${id}&select=${PAY_SELECT}`))[0] || null;
@@ -660,8 +661,13 @@ export async function payReminders(env: AppEnv): Promise<void> {
     }
     return names.get(uid)!;
   };
+  // Заморожений тариф — нагадування на паузі. Таблиці може ще не бути до запуску beta.sql.
+  const frozen = new Set(
+    (await sbJson<{ link_id: string }[]>(env, `/rest/v1/tariffs?active=is.true&frozen_from=not.is.null&select=link_id`).catch(() => [])).map((x) => x.link_id),
+  );
   let sent = 0;
   for (const p of rows) {
+    if (frozen.has(p.link_id)) continue;
     const { specialist_id: spec, client_id: client } = p.links;
     let stage = p.remind_stage;
     let to: string | null = null;
@@ -715,6 +721,22 @@ export async function payReminders(env: AppEnv): Promise<void> {
     sent++;
   }
   console.log('payment reminders sent:', sent);
+}
+
+// Щотижневе нагадування клієнту про заміри (день обирає фахівець у «Що міряємо»).
+export async function measureReminders(env: AppEnv): Promise<void> {
+  if (!configured(env)) return;
+  const dow = ((new Date(kyivDay() + 'T12:00:00Z').getUTCDay() + 6) % 7) + 1; // 1 — понеділок
+  const rows = await sbJson<{ client_id: string }[]>(env, `/rest/v1/measure_prefs?remind_dow=eq.${dow}&select=client_id&limit=1000`).catch(() => []);
+  for (const r of rows) {
+    await deliver(
+      env,
+      [r.client_id],
+      (L) => ({ title: 'Trenuno', body: L('📏 Час для замірів: вага й обхвати. Це займе дві хвилини.'), url: '/app/#progress', tag: `measure-${kyivDay()}` }),
+      'weight',
+    ).catch((e) => console.error('measure remind:', e));
+  }
+  console.log('measure reminders sent:', rows.length);
 }
 
 // ---------- /api/app/support: допомога і скарги ----------
@@ -840,6 +862,22 @@ async function demoClient(request: Request, env: AppEnv): Promise<Response> {
   }))[0];
   const day = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
   const date = (d: number) => day(d).slice(0, 10);
+  // Програма тренувань і кілька виконаних тренувань, щоб «Огляд» і активність не були порожні.
+  const plan = (await sbJson<{ id: string }[]>(env, '/rest/v1/plans', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({
+      link_id: link.id,
+      kind: 'workout',
+      title: ru ? 'Фулбоди 3 раза в неделю' : 'Фулбоді 3 рази на тиждень',
+      data: {
+        days: [
+          { name: ru ? 'День 1' : 'День 1', items: [{ name: ru ? 'Приседания' : 'Присідання', sets: '3', reps: '12' }, { name: ru ? 'Отжимания' : 'Віджимання', sets: '3', reps: '10' }] },
+          { name: ru ? 'День 2' : 'День 2', items: [{ name: ru ? 'Выпады' : 'Випади', sets: '3', reps: '10' }, { name: ru ? 'Планка' : 'Планка', sets: '3', reps: '40 с' }] },
+        ],
+      },
+    }),
+  }))[0];
   const post = (table: string, rows: unknown) => sbJson(env, `/rest/v1/${table}`, { method: 'POST', body: JSON.stringify(rows) });
   const kc = (kcal: number, p: number, f: number, c: number) => ({ total: { kcal, protein: p, fat: f, carbs: c }, items: [], isFood: true, demo: true });
   await Promise.all([
@@ -851,8 +889,46 @@ async function demoClient(request: Request, env: AppEnv): Promise<Response> {
     post('food_logs', [
       { client_id: cid, meal: 'Сніданок', note: ru ? 'Овсянка с бананом и орехами' : 'Вівсянка з бананом і горіхами', kcal: kc(420, 12, 14, 62), created_at: day(1) },
       { client_id: cid, meal: 'Обід', note: ru ? 'Борщ, гречка с курицей' : 'Борщ, гречка з куркою', kcal: kc(640, 38, 18, 78), created_at: day(1) },
+      { client_id: cid, meal: 'Вечеря', note: ru ? 'Запечённый хек, картофель, салат' : 'Запечений хек, картопля, салат', kcal: kc(480, 36, 12, 52), created_at: day(1) },
+      { client_id: cid, meal: 'Сніданок', note: ru ? 'Сырники со сметаной' : 'Сирники зі сметаною', kcal: kc(450, 28, 18, 40), created_at: day(3) },
+      { client_id: cid, meal: 'Обід', note: ru ? 'Куриная грудка, рис, салат' : 'Куряча грудка, рис, салат', kcal: kc(540, 52, 10, 58), created_at: day(3) },
+      { client_id: cid, meal: 'Вечеря', note: ru ? 'Творог, ягоды' : 'Сир кисломолочний, ягоди', kcal: kc(320, 30, 9, 24), created_at: day(3) },
+      { client_id: cid, meal: 'Обід', note: ru ? 'Паста с тунцом' : 'Паста з тунцем', kcal: kc(610, 34, 16, 80), created_at: day(4) },
       { client_id: cid, meal: 'Сніданок', note: ru ? 'Омлет из двух яиц, тост' : 'Омлет з двох яєць, тост', kcal: kc(380, 22, 20, 28), created_at: day(0) },
     ]),
+    // Заміри, ціль, тариф і заповнена анкета (до запуску нового beta.sql таблиць може не бути).
+    post(
+      'measures',
+      Object.entries({ chest: [92, 91], waist: [78, 75], belly: [86, 83], hips: [100, 98], biceps_l: [28, 27.5], biceps_r: [28.5, 28], thigh_l: [58, 57], thigh_r: [58.5, 57.5] }).flatMap(
+        ([kind, [a, b]]) => [
+          { client_id: cid, day: date(14), kind, value: a, created_by: cid },
+          { client_id: cid, day: date(1), kind, value: b, created_by: cid },
+        ],
+      ),
+    ).catch(() => null),
+    post('measure_prefs', { client_id: cid, goal_kg: 66 }).catch(() => null),
+    post('tariffs', { link_id: link.id, title: ru ? 'Полное сопровождение' : 'Повний супровід', price: 3000, currency: 'UAH', starts_on: date(14), months: 1, valid_until: date(-17), auto_renew: true }).catch(() => null),
+    post('questionnaires', {
+      link_id: link.id,
+      title: ru ? 'Тренировки и здоровье' : "Тренування і здоров'я",
+      questions: ru
+        ? [{ q: 'Какой у вас опыт тренировок?' }, { q: 'Есть ли травмы или ограничения?' }, { q: 'Сколько часов обычно спите?' }]
+        : [{ q: 'Який у вас досвід тренувань?' }, { q: 'Чи є травми, болі або обмеження від лікаря?' }, { q: 'Скільки годин зазвичай спите?' }],
+      answers: ru ? ['до года', 'Иногда болит колено после бега', '6–7'] : ['до року', 'Іноді болить коліно після бігу', '6–7'],
+      sent_at: day(10),
+      answered_at: day(9),
+    }).catch(() => null),
+    // До повторного запуску beta.sql таблиці норм може ще не бути — демо все одно створюється.
+    post('client_norms', { client_id: cid, kcal: 1700, protein: 110, fat: 55, carbs: 190, water_ml: 2000, updated_by: me.id }).catch(() => null),
+    post('checks', [20, 17, 13, 10, 6, 3, 1].map((d) => ({ plan_id: plan.id, client_id: cid, day: date(d), item_key: `d${d % 2}:done`, created_at: day(d) }))),
+    // Вага й повтори в підходах, щоб «Статистика» й рекорди не були порожні.
+    post(
+      'set_logs',
+      [20, 17, 13, 10, 6, 3, 1].flatMap((d, i) => {
+        const ex = d % 2 === 0 ? [ru ? 'приседания' : 'присідання', 40 + i * 2.5, 12] : [ru ? 'выпады' : 'випади', 8 + i, 10];
+        return [1, 2, 3].map((n) => ({ client_id: cid, plan_id: plan.id, day: date(d), exercise: ex[0], set_no: n, kg: ex[1], reps: (ex[2] as number) - (n === 3 ? 2 : 0), created_at: day(d) }));
+      }),
+    ).catch(() => null),
     post('water_days', [
       { client_id: cid, day: date(2), ml: 2000 },
       { client_id: cid, day: date(1), ml: 1500 },
