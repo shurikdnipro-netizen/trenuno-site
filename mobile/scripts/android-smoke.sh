@@ -26,6 +26,26 @@ app_pid() {
   return "$code"
 }
 
+# Емулятор щойно ввімкнувся, і мережа в ньому може ще не працювати. Чекаємо на неї окремо від застосунку:
+# тоді «Failed to fetch» у журналі означає помилку застосунку, а не емулятора.
+# Android сам перевіряє вихід в інтернет і позначає мережу IS_VALIDATED (curl в емуляторі немає).
+online() {
+  local dump id
+  dump=$(adb shell dumpsys connectivity | tr -d '\r')
+  id=$(sed -n 's/^ *Active default network: *\([0-9]*\).*/\1/p' <<<"$dump" | head -1)
+  [ -n "$id" ] && grep "NetworkAgentInfo{network{$id}" <<<"$dump" | grep -q "[&]IS_VALIDATED"
+}
+ready=""
+for i in $(seq 1 45); do
+  if online; then ready=yes; echo "Мережа емулятора працює, спроба $i"; break; fi
+  sleep 2
+done
+if [ -z "$ready" ]; then
+  adb shell dumpsys connectivity | grep -E "NetworkAgentInfo|Active default" | cut -c1-400 | head -10
+  echo "::error::В емуляторі так і не з'явився інтернет, застосунок не перевірено"
+  exit 1
+fi
+
 adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
 adb logcat -c
 adb shell am start -W -n com.trenuno.app/.MainActivity
@@ -41,7 +61,8 @@ app_pid
 # Що видно на екрані (текст), щоб перевірити запуск прямо з журналу.
 adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml | grep -oE '(text|content-desc)="[^"]+"' || true
 
-errors=$(grep -E "FATAL EXCEPTION|Capacitor/Console.*(E |Error)" screens/android-log.txt || true)
+# «triggerEvent» пише сам Capacitor: подія клавіатури прийшла раніше, ніж завантажилась сторінка. Застосунку це не шкодить.
+errors=$(grep -E "FATAL EXCEPTION|Capacitor/Console.*(E |Error)" screens/android-log.txt | grep -v "reading 'triggerEvent'" || true)
 # Сервер trenuno.com дозволяє запити із застосунку лише після публікації worker/app.ts з NATIVE_ORIGINS.
 # Поки цього дозволу на сайті немає, єдина очікувана помилка — «Failed to fetch». Будь-яка інша зупиняє перевірку.
 headers=$(curl -sS --max-time 30 -D - -o /dev/null -H 'Origin: https://localhost' https://trenuno.com/api/app/config)
@@ -50,4 +71,9 @@ if ! grep -qi '^access-control-allow-origin: https://localhost' <<<"$headers"; t
   echo "::warning::trenuno.com ще не приймає запити із застосунку: вхід на емуляторі не перевірено"
   errors=$(grep -v "Msg: TypeError: Failed to fetch" <<<"$errors" || true)
 fi
-if [ -n "$errors" ]; then echo "$errors"; exit 1; fi
+if [ -n "$errors" ]; then
+  echo "$errors"
+  echo "--- мережа в журналі телефона"
+  grep -iE "net_error|ERR_|cr_|NetworkMonitor|ConnectivityService.*(validated|default)" screens/android-log.txt | cut -c1-260 | tail -40 || true
+  exit 1
+fi
