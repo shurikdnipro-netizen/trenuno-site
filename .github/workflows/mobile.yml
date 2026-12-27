@@ -62,3 +62,9 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: ios-screens, path: screens, if-no-files-found: ignore }
+  # Тимчасово: чи видає GitHub хоч якийсь Mac, поки xcode-27 не дочекатися. Прибрати, коли ios запрацює.
+  mac-probe:
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - run: xcodebuild -version && xcrun simctl list runtimes
