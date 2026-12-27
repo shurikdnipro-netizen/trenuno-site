@@ -28,16 +28,21 @@ app_pid() {
 
 # Емулятор щойно ввімкнувся, і мережа в ньому може ще не працювати. Чекаємо на неї окремо від застосунку:
 # тоді «Failed to fetch» у журналі означає помилку застосунку, а не емулятора.
-network=""
-for i in $(seq 1 30); do
-  network=$(adb shell "curl -sS -m 5 -o /dev/null -w '%{http_code}' https://trenuno.com/api/app/config" 2>&1 || true)
-  echo "Мережа емулятора, спроба $i: $network"
-  [[ "$network" == *200 ]] && break
+# Android сам перевіряє вихід в інтернет і позначає мережу IS_VALIDATED (curl в емуляторі немає).
+online() {
+  local dump id
+  dump=$(adb shell dumpsys connectivity | tr -d '\r')
+  id=$(sed -n 's/^ *Active default network: *\([0-9]*\).*/\1/p' <<<"$dump" | head -1)
+  [ -n "$id" ] && grep "NetworkAgentInfo{network{$id}" <<<"$dump" | grep -q "[&]IS_VALIDATED"
+}
+ready=""
+for i in $(seq 1 45); do
+  if online; then ready=yes; echo "Мережа емулятора працює, спроба $i"; break; fi
   sleep 2
 done
-if [[ "$network" != *200 ]]; then
-  adb shell dumpsys connectivity | grep -E "NetworkAgentInfo|DnsAddresses|Active default" | cut -c1-600 | head -10
-  echo "::error::У самому емуляторі немає доступу до trenuno.com, застосунок не перевірено"
+if [ -z "$ready" ]; then
+  adb shell dumpsys connectivity | grep -E "NetworkAgentInfo|Active default" | cut -c1-400 | head -10
+  echo "::error::В емуляторі так і не з'явився інтернет, застосунок не перевірено"
   exit 1
 fi
 
