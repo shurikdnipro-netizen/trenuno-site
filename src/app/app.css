@@ -493,3 +493,35 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .ex-sheet { display: grid; gap: 10px; }
 .rec-top { display: grid; gap: 2px; margin: 0; background: linear-gradient(135deg, #F0FDFA, #fff); }
 .report-img { width: 62%; justify-self: center; border-radius: 14px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.15); }
+
+/* Заміри, анкети, тариф */
+.meas { display: grid; gap: 8px; margin-bottom: 16px; }
+.meas-sum { display: grid; gap: 6px; margin: 0; }
+.meas-sum .big { font-size: 30px; }
+.meas-sum .subtabs { margin: 4px 0; }
+.forecast { display: grid; gap: 2px; margin: 4px 0 0; background: var(--soft); }
+.meas-list { padding: 4px 0; margin: 0; }
+.meas-row { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.meas-row:last-child { border-bottom: 0; }
+.meas-v { text-align: right; min-width: 108px; }
+.spark { width: 60px; height: 22px; flex: none; }
+.meas-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bphotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bphotos p { grid-column: 1 / -1; }
+.bphoto { display: grid; gap: 2px; position: relative; }
+.bphoto .photo { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; }
+.bphoto .icon-btn { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; background: rgba(255, 255, 255, 0.85); }
+.share-ok { align-items: flex-start; }
+.custom-add { gap: 6px; }
+.custom-add input { flex: 1; min-width: 0; }
+.custom-add .unit-in { flex: 0 0 64px; }
+.form-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; }
+.form-row .grow { display: grid; }
+.form-row.todo { border-color: var(--teal); }
+.qa { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.q-preview { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.tariff { display: grid; gap: 4px; }
+.tariff.frozen { background: #F0F9FF; border-color: #BAE6FD; }
+.tariff.ended { opacity: 0.75; }
+.wrap-row { flex-wrap: wrap; gap: 8px; }
+.tariff-wrap { margin-bottom: 12px; display: grid; gap: 8px; }

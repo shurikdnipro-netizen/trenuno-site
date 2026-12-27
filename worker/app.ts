@@ -623,9 +623,10 @@ interface PayRow {
   client_paid_at: string | null;
   paid_at: string | null;
   remind_stage: number;
+  link_id: string;
   links: { specialist_id: string; client_id: string };
 }
-const PAY_SELECT = 'id,amount,currency,due_date,title,client_paid_at,paid_at,remind_stage,links(specialist_id,client_id)';
+const PAY_SELECT = 'id,link_id,amount,currency,due_date,title,client_paid_at,paid_at,remind_stage,links(specialist_id,client_id)';
 
 async function loadPayment(env: AppEnv, id: string): Promise<PayRow | null> {
   return (await sbJson<PayRow[]>(env, `/rest/v1/payments?id=eq.${id}&select=${PAY_SELECT}`))[0] || null;
@@ -660,8 +661,13 @@ export async function payReminders(env: AppEnv): Promise<void> {
     }
     return names.get(uid)!;
   };
+  // Заморожений тариф — нагадування на паузі. Таблиці може ще не бути до запуску beta.sql.
+  const frozen = new Set(
+    (await sbJson<{ link_id: string }[]>(env, `/rest/v1/tariffs?active=is.true&frozen_from=not.is.null&select=link_id`).catch(() => [])).map((x) => x.link_id),
+  );
   let sent = 0;
   for (const p of rows) {
+    if (frozen.has(p.link_id)) continue;
     const { specialist_id: spec, client_id: client } = p.links;
     let stage = p.remind_stage;
     let to: string | null = null;
@@ -715,6 +721,22 @@ export async function payReminders(env: AppEnv): Promise<void> {
     sent++;
   }
   console.log('payment reminders sent:', sent);
+}
+
+// Щотижневе нагадування клієнту про заміри (день обирає фахівець у «Що міряємо»).
+export async function measureReminders(env: AppEnv): Promise<void> {
+  if (!configured(env)) return;
+  const dow = ((new Date(kyivDay() + 'T12:00:00Z').getUTCDay() + 6) % 7) + 1; // 1 — понеділок
+  const rows = await sbJson<{ client_id: string }[]>(env, `/rest/v1/measure_prefs?remind_dow=eq.${dow}&select=client_id&limit=1000`).catch(() => []);
+  for (const r of rows) {
+    await deliver(
+      env,
+      [r.client_id],
+      (L) => ({ title: 'Trenuno', body: L('📏 Час для замірів: вага й обхвати. Це займе дві хвилини.'), url: '/app/#progress', tag: `measure-${kyivDay()}` }),
+      'weight',
+    ).catch((e) => console.error('measure remind:', e));
+  }
+  console.log('measure reminders sent:', rows.length);
 }
 
 // ---------- /api/app/support: допомога і скарги ----------
@@ -874,6 +896,28 @@ async function demoClient(request: Request, env: AppEnv): Promise<Response> {
       { client_id: cid, meal: 'Обід', note: ru ? 'Паста с тунцом' : 'Паста з тунцем', kcal: kc(610, 34, 16, 80), created_at: day(4) },
       { client_id: cid, meal: 'Сніданок', note: ru ? 'Омлет из двух яиц, тост' : 'Омлет з двох яєць, тост', kcal: kc(380, 22, 20, 28), created_at: day(0) },
     ]),
+    // Заміри, ціль, тариф і заповнена анкета (до запуску нового beta.sql таблиць може не бути).
+    post(
+      'measures',
+      Object.entries({ chest: [92, 91], waist: [78, 75], belly: [86, 83], hips: [100, 98], biceps_l: [28, 27.5], biceps_r: [28.5, 28], thigh_l: [58, 57], thigh_r: [58.5, 57.5] }).flatMap(
+        ([kind, [a, b]]) => [
+          { client_id: cid, day: date(14), kind, value: a, created_by: cid },
+          { client_id: cid, day: date(1), kind, value: b, created_by: cid },
+        ],
+      ),
+    ).catch(() => null),
+    post('measure_prefs', { client_id: cid, goal_kg: 66 }).catch(() => null),
+    post('tariffs', { link_id: link.id, title: ru ? 'Полное сопровождение' : 'Повний супровід', price: 3000, currency: 'UAH', starts_on: date(14), months: 1, valid_until: date(-17), auto_renew: true }).catch(() => null),
+    post('questionnaires', {
+      link_id: link.id,
+      title: ru ? 'Тренировки и здоровье' : "Тренування і здоров'я",
+      questions: ru
+        ? [{ q: 'Какой у вас опыт тренировок?' }, { q: 'Есть ли травмы или ограничения?' }, { q: 'Сколько часов обычно спите?' }]
+        : [{ q: 'Який у вас досвід тренувань?' }, { q: 'Чи є травми, болі або обмеження від лікаря?' }, { q: 'Скільки годин зазвичай спите?' }],
+      answers: ru ? ['до года', 'Иногда болит колено после бега', '6–7'] : ['до року', 'Іноді болить коліно після бігу', '6–7'],
+      sent_at: day(10),
+      answered_at: day(9),
+    }).catch(() => null),
     // До повторного запуску beta.sql таблиці норм може ще не бути — демо все одно створюється.
     post('client_norms', { client_id: cid, kcal: 1700, protein: 110, fat: 55, carbs: 190, water_ml: 2000, updated_by: me.id }).catch(() => null),
     post('checks', [20, 17, 13, 10, 6, 3, 1].map((d) => ({ plan_id: plan.id, client_id: cid, day: date(d), item_key: `d${d % 2}:done`, created_at: day(d) }))),

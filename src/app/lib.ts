@@ -98,6 +98,7 @@ export interface Payment {
   repeat_monthly: boolean;
   client_paid_at: string | null;
   paid_at: string | null;
+  paid_amount?: number;
   created_at: string;
 }
 export interface SetLog {

@@ -80,6 +80,7 @@ function PayInfo(props: { text: string }) {
 // ---------- Фахівець: вкладка «Оплата» в картці клієнта ----------
 export function PaymentsPanel(props: { linkId: string; clientName: string }) {
   const [items, setItems] = useState<Payment[] | null>(null);
+  const [entries, setEntries] = useState<Record<string, { amount: number; created_at: string }[]>>({});
   const [n, setN] = useState(0);
   const [edit, setEdit] = useState<Payment | 'new' | null>(null);
   useEffect(() => {
@@ -88,7 +89,20 @@ export function PaymentsPanel(props: { linkId: string; clientName: string }) {
       .eq('link_id', props.linkId)
       .order('due_date', { ascending: false })
       .limit(60)
-      .then(({ data }) => setItems((data || []) as Payment[]));
+      .then(({ data }) => {
+        setItems((data || []) as Payment[]);
+        const ids = (data || []).map((p) => p.id);
+        if (ids.length)
+          sb.from('pay_entries')
+            .select('payment_id,amount,created_at')
+            .in('payment_id', ids)
+            .order('created_at')
+            .then(({ data: e }) => {
+              const m: Record<string, { amount: number; created_at: string }[]> = {};
+              for (const x of e || []) (m[x.payment_id] ||= []).push(x);
+              setEntries(m);
+            });
+      });
   }, [props.linkId, n]);
   // Оновити позначки оплат у списку клієнтів.
   useEffect(() => {
@@ -112,6 +126,22 @@ export function PaymentsPanel(props: { linkId: string; clientName: string }) {
     const { error } = await sb.from('payments').delete().eq('id', p.id);
     if (error) toast(errText(error));
     else setN(n + 1);
+  }
+
+  async function part(p: Payment) {
+    const left = Number(p.amount) - Number(p.paid_amount || 0);
+    const v = prompt(t("Скільки внесено? Залишок: {sum}", { sum: fmtMoney({ amount: left, currency: p.currency }) }), String(left));
+    if (v === null) return;
+    const sum = Number(v.replace(',', '.').replace(/\s/g, ''));
+    if (!(sum > 0)) return toast(t("Вкажіть суму."));
+    const { data, error } = await sb.rpc('add_pay_entry', { p_id: p.id, p_amount: sum });
+    if (error) return toast(errText(error));
+    if (sum >= left) {
+      notify('payment_confirmed', p.id);
+      if (data) notify('payment_new', data as string);
+      toast(t("Оплату закрито"));
+    } else toast(t("Внесено. Залишок: {sum}", { sum: fmtMoney({ amount: left - sum, currency: p.currency }) }));
+    setN(n + 1);
   }
 
   if (!items) return <Spinner />;
@@ -140,9 +170,22 @@ export function PaymentsPanel(props: { linkId: string; clientName: string }) {
           {p.client_paid_at && (
             <p class="small">{t("Клієнт відмітив оплату {when}. Перевірте надходження і підтвердьте.", { when: dayLabel(p.client_paid_at).toLowerCase() })}</p>
           )}
-          <div class="row">
+          {Number(p.paid_amount) > 0 && (
+            <>
+              <span class="small">
+                {t("Внесено {a} з {b}", { a: fmtMoney({ amount: Number(p.paid_amount), currency: p.currency }), b: fmtMoney(p) })}
+              </span>
+              <div class="bar">
+                <i style={{ width: `${Math.min(100, (Number(p.paid_amount) / Number(p.amount)) * 100)}%` }} />
+              </div>
+            </>
+          )}
+          <div class="row wrap-row">
             <button class="btn small" onClick={() => confirm(p, true)}>
               ✓ {t("Оплачено")}
+            </button>
+            <button class="btn ghost small" onClick={() => part(p)}>
+              {t("Внести частину")}
             </button>
             <button class="btn ghost small" onClick={() => setEdit(p)}>
               {t("Змінити")}
@@ -160,6 +203,11 @@ export function PaymentsPanel(props: { linkId: string; clientName: string }) {
             <b>{fmtMoney(p)}</b>
             <span class="muted small"> · {t("до {date}", { date: dueText(p.due_date) })}{p.title && ' · ' + p.title}</span>
             <div class="muted small">✓ {t("Оплачено {when}", { when: dayLabel(p.paid_at!).toLowerCase() })}</div>
+            {(entries[p.id]?.length || 0) > 1 && (
+              <div class="muted small">
+                {entries[p.id].map((e) => `${fmtMoney({ amount: Number(e.amount), currency: p.currency })} · ${dueText(e.created_at.slice(0, 10))}`).join('; ')}
+              </div>
+            )}
           </div>
           <button
             class="link small"
@@ -317,6 +365,9 @@ export function ClientPayments(props: { links: { id: string; name: string }[]; c
         {props.links.length > 1 && ' · ' + nameOf(p.link_id)}
         {p.title && ' · ' + p.title}
       </div>
+      {Number(p.paid_amount) > 0 && (
+        <span class="small">{t("Внесено {a} з {b}", { a: fmtMoney({ amount: Number(p.paid_amount), currency: p.currency }), b: fmtMoney(p) })}</span>
+      )}
       {p.client_paid_at ? (
         <p class="small">{t("Ви відмітили оплату. Чекаємо підтвердження від фахівця.")}</p>
       ) : (
@@ -342,6 +393,7 @@ export function ClientPayments(props: { links: { id: string; name: string }[]; c
 
   return (
     <div class="pay">
+      <ClientTariffs linkIds={ids} />
       {!items.length && <Empty icon="💳">{t("Тут з'являться нагадування про оплату від вашого фахівця.")}</Empty>}
       {cards}
       {paid.length > 0 && <h2 class="sec">{t("Історія оплат")}</h2>}
@@ -496,6 +548,225 @@ export function ClientPackages(props: { linkIds: string[] }) {
           <b>🎟 {t("Залишилось {left} з {total} занять", { left: pkgLeft(p), total: p.total })}</b>
           {p.title && <span class="muted small"> · {p.title}</span>}
         </div>
+      ))}
+    </>
+  );
+}
+
+// ===================== Тариф =====================
+// Назва, ціна, термін дії, автопродовження і заморозка. Гроші, як і раніше, напряму фахівцю.
+
+interface Tariff {
+  id: string;
+  link_id: string;
+  title: string;
+  price: number | null;
+  currency: Payment['currency'];
+  starts_on: string;
+  valid_until: string | null;
+  months: number | null;
+  auto_renew: boolean;
+  frozen_from: string | null;
+  active: boolean;
+  created_at: string;
+}
+
+function addMonths(iso: string, m: number): string {
+  const [y, mo, d] = iso.split('-').map(Number);
+  const last = new Date(Date.UTC(y, mo - 1 + m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, mo - 1 + m, Math.min(d, last))).toISOString().slice(0, 10);
+}
+const daysBetween = (a: string, b: string) => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 864e5);
+
+function tariffState(x: Tariff): 'frozen' | 'ended' | 'active' {
+  if (x.frozen_from) return 'frozen';
+  if (x.valid_until && x.valid_until < today() && !x.auto_renew) return 'ended';
+  return 'active';
+}
+
+function TariffCard(props: { x: Tariff }) {
+  const x = props.x;
+  const st = tariffState(x);
+  return (
+    <div class={'card tariff ' + st}>
+      <div class="row between">
+        <b>{x.title}</b>
+        <span class={'pay-chip ' + (st === 'active' ? 'ok' : st === 'frozen' ? 'marked' : 'late')}>
+          {st === 'active' ? t("Активний") : st === 'frozen' ? t("Заморожено") : t("Закінчився")}
+        </span>
+      </div>
+      {x.price != null && <b class="pay-sum">{fmtMoney({ amount: Number(x.price), currency: x.currency })}{x.months ? <span class="muted small"> / {t("{n} міс.", { n: x.months })}</span> : null}</b>}
+      <span class="muted small">
+        {x.valid_until ? t("Діє до {date}", { date: dueText(x.valid_until) }) : t("Без терміну")}
+        {x.auto_renew && ' · 🔁 ' + t("автопродовження")}
+        {x.frozen_from && ' · ❄️ ' + t("з {date}", { date: dueText(x.frozen_from) })}
+      </span>
+    </div>
+  );
+}
+
+export function TariffPanel(props: { linkId: string }) {
+  const [list, setList] = useState<Tariff[] | null>(null);
+  const [n, setN] = useState(0);
+  const [edit, setEdit] = useState<Tariff | 'new' | null>(null);
+  const [hist, setHist] = useState(false);
+  useEffect(() => {
+    sb.from('tariffs')
+      .select('*')
+      .eq('link_id', props.linkId)
+      .order('created_at', { ascending: false })
+      .then(async ({ data }) => {
+        const l = (data || []) as Tariff[];
+        // Автопродовження: якщо термін минув, переносимо дату вперед на тривалість тарифу.
+        const cur = l.find((x) => x.active);
+        if (cur && cur.auto_renew && cur.months && cur.valid_until && cur.valid_until < today() && !cur.frozen_from) {
+          let v = cur.valid_until;
+          while (v < today()) v = addMonths(v, cur.months);
+          await sb.from('tariffs').update({ valid_until: v }).eq('id', cur.id);
+          cur.valid_until = v;
+        }
+        setList(l);
+      });
+  }, [props.linkId, n]);
+  if (!list) return null;
+  const cur = list.find((x) => x.active);
+  const old = list.filter((x) => !x.active);
+
+  async function freeze(x: Tariff) {
+    const upd = x.frozen_from
+      ? { frozen_from: null, valid_until: x.valid_until ? addDays(x.valid_until, Math.max(0, daysBetween(x.frozen_from, today()))) : null }
+      : { frozen_from: today() };
+    const { error } = await sb.from('tariffs').update(upd).eq('id', x.id);
+    if (error) return toast(errText(error));
+    toast(x.frozen_from ? t("Розморожено. Термін подовжено на дні заморозки.") : t("Заморожено. Нагадування про оплату на паузі."));
+    setN(n + 1);
+  }
+
+  return (
+    <div class="tariff-wrap">
+      <div class="row between">
+        <h2 class="sec">{t("Поточний тариф")}</h2>
+        {old.length > 0 && (
+          <button class="link small" onClick={() => setHist(!hist)}>
+            {t("Історія")} ({old.length})
+          </button>
+        )}
+      </div>
+      {cur ? (
+        <>
+          <TariffCard x={cur} />
+          <div class="row wrap-row">
+            <button class="btn small ghost" onClick={() => setEdit(cur)}>
+              <Icon n="edit" size={16} /> {t("Змінити")}
+            </button>
+            <button class="btn small ghost" onClick={() => freeze(cur)}>
+              ❄️ {cur.frozen_from ? t("Розморозити") : t("Заморозити")}
+            </button>
+            <button class="btn small ghost" onClick={() => setEdit('new')}>
+              <Icon n="plus" size={16} /> {t("Новий тариф")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <button class="btn ghost wide" onClick={() => setEdit('new')}>
+          <Icon n="plus" /> {t("Вказати тариф")}
+        </button>
+      )}
+      {hist && old.map((x) => <TariffCard x={x} />)}
+      {edit && <TariffSheet linkId={props.linkId} x={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={() => (setEdit(null), setN(n + 1))} />}
+    </div>
+  );
+}
+
+function TariffSheet(props: { linkId: string; x: Tariff | null; onClose: () => void; onSaved: () => void }) {
+  const x = props.x;
+  const [title, setTitle] = useState(x?.title || '');
+  const [price, setPrice] = useState(x?.price != null ? String(x.price) : '');
+  const [currency, setCurrency] = useState<Payment['currency']>(x?.currency || 'UAH');
+  const [start, setStart] = useState(x?.starts_on || today());
+  const [months, setMonths] = useState<number | null>(x ? x.months : 1);
+  const [auto, setAuto] = useState(x ? x.auto_renew : true);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!title.trim()) return toast(t("Вкажіть назву тарифу."));
+    const pr = price.trim() ? Number(price.replace(',', '.').replace(/\s/g, '')) : null;
+    if (pr != null && !(pr >= 0)) return toast(t("Перевірте ціну."));
+    setBusy(true);
+    const row = { title: title.trim().slice(0, 80), price: pr, currency, starts_on: start, months, valid_until: months ? addMonths(start, months) : null, auto_renew: !!months && auto };
+    let error;
+    if (x) ({ error } = await sb.from('tariffs').update(row).eq('id', x.id));
+    else {
+      await sb.from('tariffs').update({ active: false }).eq('link_id', props.linkId).eq('active', true);
+      ({ error } = await sb.from('tariffs').insert({ ...row, link_id: props.linkId }));
+    }
+    setBusy(false);
+    if (error) return toast(errText(error));
+    props.onSaved();
+  }
+  return (
+    <Sheet title={x ? t("Змінити тариф") : t("Новий тариф")} onClose={props.onClose}>
+      <div class="form">
+        <label>
+          {t("Назва")}
+          <input placeholder={t("Напр.: Повний супровід")} maxLength={80} value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} />
+        </label>
+        <label>
+          {t("Ціна")}
+          <div class="row pay-amount">
+            <input inputMode="decimal" placeholder="3000" value={price} onInput={(e) => setPrice((e.target as HTMLInputElement).value)} />
+            <div class="chips">
+              {CURRENCIES.map((c) => (
+                <button type="button" class={'chip small' + (c === currency ? ' on' : '')} onClick={() => setCurrency(c)}>
+                  {CUR_LABEL[c]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </label>
+        <label>
+          {t("Початок")}
+          <input type="date" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />
+        </label>
+        <span>{t("Тривалість")}</span>
+        <div class="chips wrap">
+          {[1, 3, 6, 12].map((m) => (
+            <button class={'chip' + (months === m ? ' on' : '')} onClick={() => setMonths(m)}>
+              {t("{n} міс.", { n: m })}
+            </button>
+          ))}
+          <button class={'chip' + (months == null ? ' on' : '')} onClick={() => setMonths(null)}>
+            {t("Без терміну")}
+          </button>
+        </div>
+        {months && (
+          <label class="consent">
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto((e.target as HTMLInputElement).checked)} />
+            <span>{t("Автопродовження: після закінчення термін подовжується сам")}</span>
+          </label>
+        )}
+        <p class="muted small">{t("Тариф видно клієнту. Нагадування про суму й дату оплати налаштовуються нижче, в «Оплатах».")}</p>
+        <button class="btn" disabled={busy} onClick={save}>
+          {t("Зберегти")}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function ClientTariffs(props: { linkIds: string[] }) {
+  const [list, setList] = useState<Tariff[]>([]);
+  useEffect(() => {
+    if (!props.linkIds.length) return;
+    sb.from('tariffs')
+      .select('*')
+      .in('link_id', props.linkIds)
+      .eq('active', true)
+      .then(({ data }) => setList((data || []) as Tariff[]));
+  }, [props.linkIds.join()]);
+  return (
+    <>
+      {list.map((x) => (
+        <TariffCard x={x} />
       ))}
     </>
   );

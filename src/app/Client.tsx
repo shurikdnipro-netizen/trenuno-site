@@ -8,6 +8,8 @@ import { ClientPackages, ClientPayments } from './Payments';
 import { ClientOverview } from './Overview';
 import { Onboarding } from './Onboarding';
 import { AddFood, AddWeight, FoodDiary, WeightPanel } from './Tracking';
+import { MeasuresPanel } from './Measures';
+import { ClientForms } from './Forms';
 import { Avatar, Empty, go, Icon, PhotoPick, Spinner, useHash } from './ui';
 import { locale, t } from './i18n';
 import { ReportButton } from './Safety';
@@ -83,7 +85,7 @@ export function Client(props: { me: P; onChanged: () => void }) {
   if (!specs.length && section !== 'profile') body = <NoSpecialist me={me} onChanged={() => setTick(tick + 1)} />;
   else if (section === 'workout') body = <PlansPage me={me} plans={plans.filter((p) => p.kind === 'workout')} specs={specs} kind="workout" />;
   else if (section === 'food') body = <FoodPage me={me} plans={plans.filter((p) => p.kind === 'meal')} specs={specs} />;
-  else if (section === 'progress') body = <div class="page"><h1>{t("Прогрес")}</h1><WeightPanel clientId={me.id} asSpecialist={false} /></div>;
+  else if (section === 'progress') body = <div class="page"><h1>{t("Прогрес")}</h1><MeasuresPanel clientId={me.id} asSpecialist={false} /><WeightPanel clientId={me.id} asSpecialist={false} /></div>;
   else if (section === 'chat') body = <ChatPage me={me} specs={specs} linkId={arg} />;
   else if (section === 'pay') body = <div class="page"><h1>{t("Оплати")}</h1><ClientPackages linkIds={specs.map((s) => s.link.id)} /><ClientPayments links={specs.map((s) => ({ id: s.link.id, name: s.spec.full_name }))} /></div>;
   else if (section === 'profile') body = <Profile me={me} onChanged={() => { props.onChanged(); setTick(tick + 1); }} />;
@@ -163,6 +165,7 @@ function Today(props: { me: P; specs: Spec[]; plans: Plan[]; hasWorkout: boolean
       <FirstSteps me={me} />
       <ClientPackages linkIds={props.specs.map((s) => s.link.id)} />
       <ClientPayments compact links={props.specs.map((s) => ({ id: s.link.id, name: s.spec.full_name }))} />
+      <ClientForms links={props.specs.map((s) => ({ id: s.link.id, name: s.spec.full_name }))} meId={me.id} />
 
       <div class="quick">
         {props.hasWorkout && (

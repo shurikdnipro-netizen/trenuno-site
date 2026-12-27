@@ -7,8 +7,10 @@ import { InstallHint, Profile } from './Profile';
 import { ClientInfoCard } from './About';
 import { SpecOverview } from './SpecOverview';
 import { WorkoutSection } from './WorkoutStats';
+import { MeasuresPanel } from './Measures';
+import { FormsPanel } from './Forms';
 import { FoodDiary, mealLabel, WeightPanel } from './Tracking';
-import { fmtMoney, PackagePanel, payStatus, PaymentsPanel, pkgLeft } from './Payments';
+import { fmtMoney, PackagePanel, payStatus, PaymentsPanel, pkgLeft, TariffPanel } from './Payments';
 import { Avatar, Empty, go, Icon, Photo, Sheet, Spinner, toast, useHash } from './ui';
 import { locale, t } from './i18n';
 import { native } from './platform';
@@ -503,7 +505,7 @@ function ShareBlock(props: { me: P; code: string }) {
 }
 
 // ---------- Картка клієнта ----------
-const TAB_IC: Record<string, string> = { overview: '👤', chat: '💬', workout: '🏋️', food: '🍽', progress: '📈', pay: '💳' };
+const TAB_IC: Record<string, string> = { overview: '👤', chat: '💬', workout: '🏋️', food: '🍽', progress: '📈', forms: '📋', pay: '💳' };
 
 // Вік, зріст і остання вага під ім'ям клієнта.
 function ClientFacts(props: { clientId: string }) {
@@ -533,7 +535,7 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
   const tabs: [string, string][] = [['overview', t("Огляд")], ['chat', t("Чат")]];
   if (mode !== 'nutri') tabs.push(['workout', t("Тренування")]);
   if (mode !== 'trainer') tabs.push(['food', t("Харчування")]);
-  tabs.push(['progress', t("Прогрес")], ['pay', t("Оплата")]);
+  tabs.push(['progress', t("Прогрес")], ['forms', t("Анкети")], ['pay', t("Оплата")]);
   const tab = tabs.some(([k]) => k === props.tab) ? props.tab : 'overview';
   const base = `#client/${row.client.id}/`;
   return (
@@ -579,13 +581,20 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
       )}
       {tab === 'pay' && (
         <div class="page">
+          <TariffPanel linkId={row.link.id} />
           <PackagePanel linkId={row.link.id} />
           <PaymentsPanel linkId={row.link.id} clientName={row.client.full_name} />
+        </div>
+      )}
+      {tab === 'forms' && (
+        <div class="page">
+          <FormsPanel row={row} />
         </div>
       )}
       {tab === 'progress' && (
         <div class="page">
           <ClientInfoCard clientId={row.client.id} />
+          <MeasuresPanel clientId={row.client.id} asSpecialist linkId={row.link.id} clientName={row.client.full_name} />
           <WeightPanel clientId={row.client.id} asSpecialist />
         </div>
       )}
