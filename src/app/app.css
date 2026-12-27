@@ -366,3 +366,20 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .onb-big { font-size: 56px; margin-top: 40px; }
 .onb-kcal { font-size: 36px; font-weight: 800; color: var(--teal); }
 .onb-body.center { justify-items: center; text-align: center; }
+
+/* Кабінет фахівця: перші кроки, оновлення, демо */
+.steps { display: grid; gap: 10px; }
+.steps-hd { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; }
+.chev { font-size: 20px; line-height: 1; color: var(--mut); transition: transform 0.2s; }
+.chev.up { transform: rotate(180deg); }
+.steps-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.steps-bar i { height: 5px; border-radius: 5px; background: var(--line); }
+.steps-bar i.on { background: var(--teal); }
+.step { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.step.done .grow { color: var(--mut); text-decoration: line-through; }
+.step-ic { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; flex: none; }
+.step.done .step-ic { background: var(--teal); border-color: var(--teal); }
+.chips.filter { padding: 0 0 4px; }
+.upd-line { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--teal); }
+.upd-line i { font-style: normal; background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; font-size: 12px; color: var(--ink); }
+.demo-tag { margin-left: 6px; font-size: 11px; font-weight: 600; background: #fff7ed; color: var(--coral); border: 1px solid #fed7aa; border-radius: 6px; padding: 1px 6px; vertical-align: middle; }
