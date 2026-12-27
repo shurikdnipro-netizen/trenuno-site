@@ -1,7 +1,7 @@
 // Кабінет фахівця: клієнти, запрошення, картка клієнта (чат, програма, меню, прогрес), стрічка звітів.
 import { useEffect, useState } from 'preact/hooks';
 import { Chat } from './Chat';
-import { errText, firstName, sb, whenLabel, type Check, type FoodLog, type Link, type Package, type Payment, type Plan, type Profile as P, type Weight } from './lib';
+import { api, errText, firstName, pushState, sb, whenLabel, type Check, type FoodLog, type Link, type Package, type Payment, type Plan, type Profile as P, type Weight } from './lib';
 import { MealView, PlanEditor, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { ClientInfoCard } from './About';
@@ -18,6 +18,8 @@ interface ClientRow {
   last?: { body: string; at: string; mine: boolean };
   unread: number;
   pay?: Payment;
+  // нове після того, як фахівець востаннє відкривав картку клієнта
+  upd: { food: number; weight: number; done: number };
 }
 
 function useClients(me: P, tick: number) {
@@ -28,10 +30,14 @@ function useClients(me: P, tick: number) {
       const ls = (links || []) as Link[];
       if (!ls.length) return setRows([]);
       const ids = ls.map((l) => l.client_id);
-      const [{ data: profs }, { data: msgs }, { data: pays }] = await Promise.all([
+      const since = new Date(Date.now() - 14 * 864e5).toISOString();
+      const [{ data: profs }, { data: msgs }, { data: pays }, { data: fl }, { data: wl }, { data: cl }] = await Promise.all([
         sb.from('profiles').select('*').in('id', ids),
         sb.from('messages').select('link_id,sender_id,body,photo_path,created_at,read_at').in('link_id', ls.map((l) => l.id)).order('created_at', { ascending: false }).limit(500),
         sb.from('payments').select('*').in('link_id', ls.map((l) => l.id)).is('paid_at', null).order('due_date'),
+        sb.from('food_logs').select('client_id,created_at').in('client_id', ids).gte('created_at', since).limit(1000),
+        sb.from('weights').select('client_id,created_at').in('client_id', ids).gte('created_at', since).limit(500),
+        sb.from('checks').select('client_id,created_at').in('client_id', ids).gte('created_at', since).like('item_key', '%:done').limit(500),
       ]);
       const out = ls.map((link) => {
         const client = (profs || []).find((p) => p.id === link.client_id) as P;
@@ -42,6 +48,11 @@ function useClients(me: P, tick: number) {
           client: client || { id: link.client_id, full_name: t("Клієнт"), role: 'client', spec_mode: 'both' },
           last: l ? { body: l.body || t("📷 Фото"), at: l.created_at, mine: l.sender_id === me.id } : undefined,
           unread: mm.filter((m) => m.sender_id !== me.id && !m.read_at).length,
+          upd: (() => {
+            const from = link.spec_seen_at || link.created_at;
+            const n = (xs: { client_id: string; created_at: string }[] | null) => (xs || []).filter((x) => x.client_id === link.client_id && x.created_at > from).length;
+            return { food: n(fl), weight: n(wl), done: n(cl) };
+          })(),
           pay: (() => {
             const mine = ((pays || []) as Payment[]).filter((p) => p.link_id === link.id);
             return mine.find((p) => p.client_paid_at) || mine[0];
@@ -117,8 +128,11 @@ export function Specialist(props: { me: P; onChanged: () => void }) {
 }
 
 // ---------- Список клієнтів ----------
+const hasUpd = (r: ClientRow) => r.unread > 0 || r.upd.food + r.upd.weight + r.upd.done > 0;
+
 function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void }) {
   const [inviting, setInviting] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'upd'>('all');
   return (
     <div class="page">
       <div class="page-hd">
@@ -128,6 +142,7 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
         </button>
       </div>
       <InstallHint />
+      {props.rows && <FirstSteps me={props.me} rows={props.rows} onInvite={() => setInviting(true)} onChanged={props.onChanged} />}
       {props.rows && props.rows.length > 0 && <Summary rows={props.rows} />}
       {!props.rows ? (
         <Spinner />
@@ -139,16 +154,37 @@ function Clients(props: { me: P; rows: ClientRow[] | null; onChanged: () => void
         </Empty>
       ) : (
         <div class="list">
-          {props.rows.map((r) => (
+          <div class="chips filter">
+            <button class={'chip small' + (filter === 'all' ? ' on' : '')} onClick={() => setFilter('all')}>
+              {t("Всі")} {props.rows.length}
+            </button>
+            <button class={'chip small' + (filter === 'upd' ? ' on' : '')} onClick={() => setFilter('upd')}>
+              {t("Є оновлення")} {props.rows.filter(hasUpd).length}
+            </button>
+          </div>
+          {filter === 'upd' && !props.rows.some(hasUpd) && <p class="muted small center">{t("Нових записів від клієнтів немає.")}</p>}
+          {props.rows.filter((r) => filter === 'all' || hasUpd(r)).map((r) => (
             <a class="list-row" href={`#client/${r.client.id}/${r.pay && !r.unread && ['marked', 'overdue', 'today'].includes(payStatus(r.pay)) ? 'pay' : 'chat'}`}>
               <Avatar name={r.client.full_name} />
               <div class="grow">
                 <div class="row between">
-                  <b>{r.client.full_name || t("Без імені")}</b>
+                  <b>
+                    {r.client.full_name || t("Без імені")}
+                    {r.link.demo && <span class="demo-tag">{t("Демо")}</span>}
+                  </b>
                   {r.last && <span class="muted small">{whenLabel(r.last.at)}</span>}
                 </div>
                 <div class="muted small one-line">{r.last ? (r.last.mine ? t("Ви: ") : '') + r.last.body : t("Приєднався(-лась) ") + whenLabel(r.link.created_at)}</div>
                 <PayLine p={r.pay} />
+                {hasUpd(r) && (
+                  <div class="upd-line">
+                    <span>{t("Є оновлення")}</span>
+                    {r.unread > 0 && <i title={t("Чат")}>💬</i>}
+                    {r.upd.food > 0 && <i title={t("Їжа")}>🍽{r.upd.food > 1 ? r.upd.food : ''}</i>}
+                    {r.upd.weight > 0 && <i title={t("Вага")}>⚖️</i>}
+                    {r.upd.done > 0 && <i title={t("Тренування")}>🏋️{r.upd.done > 1 ? r.upd.done : ''}</i>}
+                  </div>
+                )}
               </div>
               {r.unread > 0 && <em class="badge">{r.unread}</em>}
             </a>
@@ -257,7 +293,7 @@ function Summary(props: { rows: ClientRow[] }) {
           })}
           {data.waiting > 0 && (
             <a class="sum-row" href="#feed">
-              <span class="coral-t">{t("Чекають коментаря: {n} фото", { n: data.waiting })}</span>
+              <span class="coral-t">{t("Чекають коментаря: {n}", { n: data.waiting })}</span>
               <span>→</span>
             </a>
           )}
@@ -467,6 +503,9 @@ function ShareBlock(props: { me: P; code: string }) {
 // ---------- Картка клієнта ----------
 function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
   const { me, row } = props;
+  useEffect(() => {
+    sb.rpc('mark_client_seen', { p_link: row.link.id }).then(() => dispatchEvent(new Event('trenuno-read')));
+  }, [row.link.id]);
   const mode = me.spec_mode;
   const tabs: [string, string][] = [['chat', t("Чат")]];
   if (mode !== 'nutri') tabs.push(['workout', t("Тренування")]);
@@ -526,6 +565,17 @@ function ClientMenu(props: { row: ClientRow }) {
       aria-label={t("Видалити клієнта")}
       title={t("Видалити клієнта")}
       onClick={async () => {
+        if (props.row.link.demo) {
+          if (!confirm(t("Видалити демо-клієнта? Його вигадані дані зникнуть."))) return;
+          try {
+            await api('demo', { remove: true });
+            go('');
+            location.reload();
+          } catch (e) {
+            toast(errText(e));
+          }
+          return;
+        }
         if (!confirm(t("Від'єднати {name}? Чат, програми й меню для нього буде видалено.", { name: props.row.client.full_name || t("клієнта") }))) return;
         const { error } = await sb.from('links').delete().eq('id', props.row.link.id);
         if (error) toast(errText(error));
@@ -696,6 +746,108 @@ function Feed(props: { me: P; rows: ClientRow[] | null }) {
             </a>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Перші кроки для нового фахівця ----------
+function FirstSteps(props: { me: P; rows: ClientRow[]; onInvite: () => void; onChanged: () => void }) {
+  const [hidden, setHidden] = useState(() => localStorage.getItem('trenuno-steps-hidden') === '1');
+  const [open, setOpen] = useState(false);
+  const [plans, setPlans] = useState<number | null>(null);
+  const [notif, setNotif] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const links = props.rows.map((r) => r.link.id);
+  useEffect(() => {
+    if (hidden) return;
+    (links.length ? sb.from('plans').select('id', { count: 'exact', head: true }).in('link_id', links) : Promise.resolve({ count: 0 })).then((r) => setPlans(r.count || 0));
+    Promise.all([pushState(), sb.from('tg_links').select('chat_id').eq('user_id', props.me.id).maybeSingle()]).then(([p, tg]) => setNotif(p === 'on' || !!tg.data?.chat_id));
+  }, [links.join(','), hidden]);
+  if (hidden || plans === null || notif === null) return null;
+
+  const real = props.rows.filter((r) => !r.link.demo);
+  const demo = props.rows.find((r) => r.link.demo);
+  const steps: { done: boolean; label: string; action: () => void; btn: string }[] = [
+    { done: real.length > 0, label: t("Запросіть першого клієнта"), btn: t("Запросити"), action: props.onInvite },
+    {
+      done: !!demo || localStorage.getItem('trenuno-demo-seen') === '1',
+      label: t("Подивіться демо-клієнта з прикладом звітів"),
+      btn: t("Додати демо"),
+      action: async () => {
+        setBusy(true);
+        try {
+          const r = await api<{ client_id: string }>('demo');
+          localStorage.setItem('trenuno-demo-seen', '1');
+          props.onChanged();
+          go(`client/${r.client_id}/progress`);
+        } catch (e) {
+          toast(errText(e));
+        }
+        setBusy(false);
+      },
+    },
+    {
+      done: plans > 0,
+      label: props.me.spec_mode === 'nutri' ? t("Складіть перше меню") : props.me.spec_mode === 'trainer' ? t("Складіть першу програму") : t("Складіть першу програму або меню"),
+      btn: t("Відкрити клієнта"),
+      action: () => {
+        const r = real[0] || demo;
+        if (r) go(`client/${r.client.id}/${props.me.spec_mode === 'nutri' ? 'food' : 'workout'}`);
+        else toast(t("Спершу запросіть клієнта або додайте демо."));
+      },
+    },
+    { done: notif, label: t("Увімкніть сповіщення, щоб не пропускати звіти"), btn: t("Налаштувати"), action: () => go('profile') },
+  ];
+  const done = steps.filter((s) => s.done).length;
+  if (done === steps.length) return null;
+  const next = steps.find((s) => !s.done)!;
+  return (
+    <div class="card steps">
+      <button class="steps-hd" onClick={() => setOpen(!open)}>
+        <b class="grow">{t("Перші кроки")}</b>
+        <span class="muted small">
+          {done} / {steps.length}
+        </span>
+        <span class={'chev' + (open ? ' up' : '')}>⌄</span>
+      </button>
+      <div class="steps-bar">
+        {steps.map((s) => (
+          <i class={s.done ? 'on' : ''} />
+        ))}
+      </div>
+      {!open ? (
+        <div class="row between">
+          <span class="small">
+            <span class="muted">{t("Далі:")}</span> <b>{next.label}</b>
+          </span>
+          <button class="btn small" disabled={busy} onClick={next.action}>
+            {next.btn}
+          </button>
+        </div>
+      ) : (
+        <>
+          {steps.map((s) => (
+            <div class={'step' + (s.done ? ' done' : '')}>
+              <span class="step-ic">{s.done ? '✓' : ''}</span>
+              <span class="grow">{s.label}</span>
+              {!s.done && (
+                <button class="btn small ghost" disabled={busy} onClick={s.action}>
+                  {s.btn}
+                </button>
+              )}
+            </div>
+          ))}
+          <button
+            class="link"
+            onClick={() => {
+              localStorage.setItem('trenuno-steps-hidden', '1');
+              setHidden(true);
+            }}
+          >
+            {t("Сховати перші кроки")}
+          </button>
+        </>
       )}
     </div>
   );

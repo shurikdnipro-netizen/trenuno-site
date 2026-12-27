@@ -797,9 +797,85 @@ async function deleteAccount(request: Request, env: AppEnv): Promise<Response> {
   for (let i = 0; i < all.length; i += 500) {
     await sbJson(env, '/storage/v1/object/media', { method: 'DELETE', body: JSON.stringify({ prefixes: all.slice(i, i + 500) }) });
   }
+  // Демо-клієнти фахівця — вигадані акаунти, їх видаляємо разом із ним.
+  const demos = await sbJson<{ client_id: string }[]>(env, `/rest/v1/links?specialist_id=eq.${me.id}&demo=is.true&select=client_id`);
+  for (const d of demos) await sbJson(env, `/auth/v1/admin/users/${d.client_id}`, { method: 'DELETE' });
   // Решта (профіль, зв'язки, чати, плани, вага, оплати, підписки) видаляється каскадом.
   await sbJson(env, `/auth/v1/admin/users/${me.id}`, { method: 'DELETE' });
   return json({ ok: true });
+}
+
+// ---------- /api/app/demo: демо-клієнт з вигаданими даними, щоб фахівець роздивився застосунок ----------
+async function demoClient(request: Request, env: AppEnv): Promise<Response> {
+  const me = await currentUser(request, env);
+  if (!me) return fail('Увійдіть ще раз.', 401);
+  const role = (await sbJson<{ role: string }[]>(env, `/rest/v1/profiles?id=eq.${me.id}&select=role`))[0]?.role;
+  if (role !== 'specialist') return fail('Немає доступу.', 403);
+  const b = (await request.json().catch(() => ({}))) as { remove?: boolean; lang?: string };
+  const existing = await sbJson<{ id: string; client_id: string }[]>(env, `/rest/v1/links?specialist_id=eq.${me.id}&demo=is.true&select=id,client_id`);
+  if (b.remove) {
+    for (const l of existing) await sbJson(env, `/auth/v1/admin/users/${l.client_id}`, { method: 'DELETE' });
+    return json({ ok: true });
+  }
+  if (existing.length) return json({ ok: true, client_id: existing[0].client_id });
+  if (!(await allow(request, env, 'demo', 5, 3600))) return fail('Забагато спроб. Спробуйте за годину.', 429);
+
+  const ru = b.lang === 'ru';
+  const name = ru ? 'Елена (демо)' : 'Олена (демо)';
+  const created = await sbJson<{ id: string }>(env, '/auth/v1/admin/users', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: `c-demo-${crypto.randomUUID()}@${CLIENT_EMAIL_DOMAIN}`,
+      password: randomPassword(),
+      email_confirm: true,
+      user_metadata: { full_name: name, lang: ru ? 'ru' : 'uk' },
+      app_metadata: { role: 'client', demo: true },
+    }),
+  });
+  const cid = created.id;
+  const link = (await sbJson<{ id: string }[]>(env, '/rest/v1/links', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ specialist_id: me.id, client_id: cid, demo: true }),
+  }))[0];
+  const day = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
+  const date = (d: number) => day(d).slice(0, 10);
+  const post = (table: string, rows: unknown) => sbJson(env, `/rest/v1/${table}`, { method: 'POST', body: JSON.stringify(rows) });
+  const kc = (kcal: number, p: number, f: number, c: number) => ({ total: { kcal, protein: p, fat: f, carbs: c }, items: [], isFood: true, demo: true });
+  await Promise.all([
+    post('weights', [
+      { client_id: cid, day: date(14), kg: 71.4, created_at: day(14) },
+      { client_id: cid, day: date(7), kg: 70.6, created_at: day(7) },
+      { client_id: cid, day: date(1), kg: 69.9, created_at: day(1) },
+    ]),
+    post('food_logs', [
+      { client_id: cid, meal: 'Сніданок', note: ru ? 'Овсянка с бананом и орехами' : 'Вівсянка з бананом і горіхами', kcal: kc(420, 12, 14, 62), created_at: day(1) },
+      { client_id: cid, meal: 'Обід', note: ru ? 'Борщ, гречка с курицей' : 'Борщ, гречка з куркою', kcal: kc(640, 38, 18, 78), created_at: day(1) },
+      { client_id: cid, meal: 'Сніданок', note: ru ? 'Омлет из двух яиц, тост' : 'Омлет з двох яєць, тост', kcal: kc(380, 22, 20, 28), created_at: day(0) },
+    ]),
+    post('water_days', [
+      { client_id: cid, day: date(2), ml: 2000 },
+      { client_id: cid, day: date(1), ml: 1500 },
+      { client_id: cid, day: date(0), ml: 750 },
+    ]),
+    post('client_info', {
+      client_id: cid,
+      goal: 'Схуднути',
+      goal_note: ru ? 'Минус 5 кг к лету' : 'Мінус 5 кг до літа',
+      health: ru ? 'Иногда болит колено после бега' : 'Іноді болить коліно після бігу',
+      sex: 'f',
+      birth_year: 1993,
+      height_cm: 167,
+      activity: 'light',
+      kcal_suggest: 1650,
+      onboarded_at: day(14),
+    }),
+    post('messages', [
+      { link_id: link.id, sender_id: cid, body: ru ? 'Здравствуйте! Это демо-клиент: так выглядит чат с клиентом.' : 'Добрий день! Це демо-клієнт: так виглядає чат із клієнтом.', created_at: day(1) },
+      { link_id: link.id, sender_id: cid, body: ru ? 'Записала вес и завтрак, посмотрите, пожалуйста 🙂' : 'Записала вагу і сніданок, подивіться, будь ласка 🙂', created_at: day(0) },
+    ]),
+  ]);
+  return json({ ok: true, client_id: cid });
 }
 
 // Мобільний застосунок відкриває сторінку зі свого пристрою, тож його запити приходять з цих адрес.
@@ -837,6 +913,7 @@ async function route(request: Request, env: AppEnv, ctx: ExecutionContext, path:
     if (path === '/api/app/food-kcal') return await foodKcal(request, env);
     if (path === '/api/app/support') return await support(request, env, ctx);
     if (path === '/api/app/delete-account') return await deleteAccount(request, env);
+    if (path === '/api/app/demo') return await demoClient(request, env);
     return fail('Не знайдено.', 404);
   } catch (e) {
     console.error('app api:', e);

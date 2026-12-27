@@ -15,6 +15,8 @@ export interface Link {
   specialist_id: string;
   client_id: string;
   created_at: string;
+  spec_seen_at?: string | null;
+  demo?: boolean;
 }
 export interface Message {
   id: string;

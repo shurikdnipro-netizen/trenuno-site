@@ -24,6 +24,9 @@ create table if not exists public.links (
   unique (specialist_id, client_id)
 );
 create index if not exists links_client_idx on public.links (client_id);
+-- Коли фахівець востаннє відкривав картку клієнта (для позначки «Є оновлення») і чи це демо-клієнт.
+alter table public.links add column if not exists spec_seen_at timestamptz;
+alter table public.links add column if not exists demo boolean not null default false;
 
 -- Запрошення: фахівець створює код, клієнт відкриває посилання trenuno.com/j/КОД.
 create table if not exists public.invites (
@@ -511,6 +514,14 @@ grant select on public.profiles to authenticated;
 grant update (full_name, spec_mode) on public.profiles to authenticated;
 
 -- Зв'язки: бачать обидва; розірвати може кожен із двох. Створюються лише через accept_invite.
+-- Фахівець відмічає, що переглянув клієнта.
+create or replace function public.mark_client_seen(p_link uuid) returns void
+language sql security definer set search_path = public as $$
+  update public.links set spec_seen_at = now() where id = p_link and specialist_id = auth.uid();
+$$;
+revoke all on function public.mark_client_seen(uuid) from public;
+grant execute on function public.mark_client_seen(uuid) to authenticated;
+
 drop policy if exists links_select on public.links;
 create policy links_select on public.links for select to authenticated
   using (auth.uid() in (specialist_id, client_id));
