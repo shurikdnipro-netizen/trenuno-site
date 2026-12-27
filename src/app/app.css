@@ -383,3 +383,19 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .upd-line { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--teal); }
 .upd-line i { font-style: normal; background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; font-size: 12px; color: var(--ink); }
 .demo-tag { margin-left: 6px; font-size: 11px; font-weight: 600; background: #fff7ed; color: var(--coral); border: 1px solid #fed7aa; border-radius: 6px; padding: 1px 6px; vertical-align: middle; }
+
+/* Картка клієнта: факти, кнопки розділів, тренувань на тиждень, шаблони */
+.card-who { display: grid; min-width: 0; line-height: 1.2; }
+.tiles-nav { display: grid; gap: 4px; padding: 8px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 61px; background: #fff; z-index: 9; }
+.tiles-nav a { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 0; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--mut); text-decoration: none; font-weight: 600; font-size: 11px; letter-spacing: -0.2px; min-width: 0; }
+.tiles-nav a.on { background: var(--teal-bg); border-color: var(--teal); color: var(--teal); }
+.tn-ic { font-size: 20px; line-height: 1; }
+.tn-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tiles-nav em { position: absolute; top: -6px; right: -4px; font-style: normal; background: #ef4444; color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 6px; min-width: 18px; text-align: center; }
+.per-week { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; }
+.per-week .grow { display: grid; }
+.pw-n { font-weight: 800; color: var(--teal); font-size: 18px; }
+.pw-chips { flex-wrap: wrap; }
+.tpl-row { flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.tpl-list { display: grid; gap: 4px; }
+.tpl-item { gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
