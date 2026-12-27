@@ -1,7 +1,7 @@
 // Кабінет фахівця: клієнти, запрошення, картка клієнта (чат, програма, меню, прогрес), стрічка звітів.
 import { useEffect, useState } from 'preact/hooks';
 import { Chat } from './Chat';
-import { api, errText, firstName, pushState, sb, whenLabel, type Check, type FoodLog, type Link, type Package, type Payment, type Plan, type Profile as P, type Weight } from './lib';
+import { api, errText, firstName, notify, pushState, sb, whenLabel, type Check, type FoodLog, type Link, type Package, type Payment, type Plan, type Profile as P, type Weight } from './lib';
 import { MealView, PlanEditor, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { ClientInfoCard } from './About';
@@ -501,6 +501,27 @@ function ShareBlock(props: { me: P; code: string }) {
 }
 
 // ---------- Картка клієнта ----------
+const TAB_IC: Record<string, string> = { chat: '💬', workout: '🏋️', food: '🍽', progress: '📈', pay: '💳' };
+
+// Вік, зріст і остання вага під ім'ям клієнта.
+function ClientFacts(props: { clientId: string }) {
+  const [line, setLine] = useState('');
+  useEffect(() => {
+    Promise.all([
+      sb.from('client_info').select('birth_year,height_cm').eq('client_id', props.clientId).maybeSingle(),
+      sb.from('weights').select('kg').eq('client_id', props.clientId).order('created_at', { ascending: false }).limit(1),
+    ]).then(([i, w]) => {
+      const by = i.data?.birth_year;
+      const parts = [
+        by ? t("{n} р.", { n: new Date().getFullYear() - by }) : '',
+        i.data?.height_cm ? `${i.data.height_cm} ${t("см")}` : '',
+        w.data?.[0] ? `${Number(w.data[0].kg).toLocaleString(locale())} ${t("кг")}` : '',
+      ].filter(Boolean);
+      setLine(parts.join(' · '));
+    });
+  }, [props.clientId]);
+  return line ? <span class="muted small one-line">{line}</span> : null;
+}
 function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
   const { me, row } = props;
   useEffect(() => {
@@ -520,18 +541,29 @@ function ClientCard(props: { me: P; row: ClientRow; tab: string }) {
           <Icon n="back" />
         </a>
         <Avatar name={row.client.full_name} size={36} />
-        <b class="grow one-line">{row.client.full_name || t("Клієнт")}</b>
+        <div class="grow card-who">
+          <b class="one-line">
+            {row.client.full_name || t("Клієнт")}
+            {row.link.demo && <span class="demo-tag">{t("Демо")}</span>}
+          </b>
+          <ClientFacts clientId={row.client.id} />
+        </div>
         <ReportButton linkId={row.link.id} name={row.client.full_name || t("Клієнт")} />
         <ClientMenu row={row} />
       </header>
-      <nav class="seg">
-        {tabs.map(([k, l]) => (
-          <a href={base + k} class={k === tab ? 'on' : ''} ref={(el) => { if (k === tab) el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
-            {l}
-            {k === 'chat' && row.unread > 0 && <em>{row.unread}</em>}
-            {k === 'pay' && row.pay && ['marked', 'overdue', 'today'].includes(payStatus(row.pay)) && <em>!</em>}
-          </a>
-        ))}
+      <nav class="tiles-nav" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+        {tabs.map(([k, l]) => {
+          const n = k === 'chat' ? row.unread : k === 'food' ? row.upd.food : k === 'progress' ? row.upd.weight : k === 'workout' ? row.upd.done : 0;
+          const warn = k === 'pay' && row.pay && ['marked', 'overdue', 'today'].includes(payStatus(row.pay));
+          return (
+            <a href={base + k} class={k === tab ? 'on' : ''}>
+              <span class="tn-ic">{TAB_IC[k]}</span>
+              <span class="tn-l">{l}</span>
+              {n > 0 && <em>{n}</em>}
+              {warn && <em>!</em>}
+            </a>
+          );
+        })}
       </nav>
       {tab === 'chat' && <Chat linkId={row.link.id} clientId={row.client.id} meId={me.id} otherName={firstName(row.client.full_name)} />}
       {tab === 'workout' && <PlansTab row={row} kind="workout" />}
@@ -594,6 +626,7 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
   const isW = props.kind === 'workout';
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [editing, setEditing] = useState<Plan | 'new' | null>(null);
+  const [picking, setPicking] = useState(false);
   const [n, setN] = useState(0);
   useEffect(() => {
     sb.from('plans')
@@ -608,6 +641,7 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
   const old = plans.filter((p) => !p.active);
   return (
     <div class={isW ? 'page' : ''}>
+      {isW && <PerWeek row={props.row} />}
       <div class="plans-hd">
         <h2 class="sec">{isW ? t("Програма тренувань") : t("Меню")}</h2>
         <div class="row">
@@ -620,6 +654,25 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
             <Icon n="plus" size={16} /> {active ? t("Нова") : isW ? t("Створити програму") : t("Створити меню")}
           </button>
         </div>
+      </div>
+      <div class="row tpl-row">
+        <button class="btn small ghost" onClick={() => setPicking(true)}>
+          📚 {t("З бібліотеки шаблонів")}
+        </button>
+        {active && (
+          <button
+            class="btn small ghost"
+            onClick={async () => {
+              const title = prompt(t("Назва шаблону"), active.title || '');
+              if (title === null) return;
+              const { data: u } = await sb.auth.getUser();
+              const { error } = await sb.from('templates').insert({ specialist_id: u.user!.id, kind: props.kind, title: title.trim().slice(0, 120), data: active.data });
+              toast(error ? errText(error) : t("Збережено в бібліотеку"));
+            }}
+          >
+            ⭐ {t("Зберегти як шаблон")}
+          </button>
+        )}
       </div>
       {active ? (
         isW ? (
@@ -634,7 +687,7 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
       )}
       {old.length > 0 && (
         <details class="archive">
-          <summary>{t("Архів (")}{old.length})</summary>
+          <summary>{t("Історія (")}{old.length})</summary>
           {old.map((p) => (
             <div class="row between">
               <span>
@@ -648,11 +701,23 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
                   setN(n + 1);
                 }}
               >
-                {t("Зробити активною")}
+                {t("Повторити")}
               </button>
             </div>
           ))}
         </details>
+      )}
+      {picking && (
+        <TemplatePicker
+          kind={props.kind}
+          linkId={props.row.link.id}
+          clientName={firstName(props.row.client.full_name)}
+          onClose={() => setPicking(false)}
+          onUsed={() => {
+            setPicking(false);
+            setN(n + 1);
+          }}
+        />
       )}
       {editing && (
         <PlanEditor
@@ -667,6 +732,115 @@ function PlansTab(props: { row: ClientRow; kind: 'workout' | 'meal' }) {
         />
       )}
     </div>
+  );
+}
+
+// Скільки тренувань на тиждень домовились і скільки виконано цього тижня.
+function PerWeek(props: { row: ClientRow }) {
+  const [n, setN] = useState<number | null>(props.row.link.per_week ?? null);
+  const [done, setDone] = useState<number | null>(null);
+  const [edit, setEdit] = useState(false);
+  useEffect(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // понеділок
+    sb.from('checks')
+      .select('day')
+      .eq('client_id', props.row.client.id)
+      .like('item_key', '%:done')
+      .gte('created_at', d.toISOString())
+      .then(({ data }) => setDone(new Set((data || []).map((x) => x.day)).size));
+  }, [props.row.client.id]);
+  async function save(v: number | null) {
+    const { error } = await sb.rpc('set_per_week', { p_link: props.row.link.id, p_n: v });
+    if (error) return toast(errText(error));
+    setN(v);
+    props.row.link.per_week = v;
+    setEdit(false);
+  }
+  return (
+    <>
+      <button class="card per-week" onClick={() => setEdit(true)}>
+        <span class="grow">
+          <b>{t("Тренувань на тиждень")}</b>
+          <span class="muted small">
+            {n ? t("Цього тижня виконано {d} з {n}", { d: done ?? '…', n }) : t("Скільки домовились з {name}", { name: firstName(props.row.client.full_name) })}
+          </span>
+        </span>
+        <span class={n ? 'pw-n' : 'teal-t'}>{n ? `${done ?? '…'} / ${n}` : t("Вказати")}</span>
+      </button>
+      {edit && (
+        <Sheet title={t("Тренувань на тиждень")} onClose={() => setEdit(false)}>
+          <div class="chips pw-chips">
+            {[1, 2, 3, 4, 5, 6, 7].map((v) => (
+              <button class={'chip' + (n === v ? ' on' : '')} onClick={() => save(v)}>
+                {v}
+              </button>
+            ))}
+          </div>
+          {n && (
+            <button class="link" onClick={() => save(null)}>
+              {t("Не вказувати")}
+            </button>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+// Бібліотека шаблонів фахівця: видати клієнту готову програму чи меню.
+function TemplatePicker(props: { kind: 'workout' | 'meal'; linkId: string; clientName: string; onClose: () => void; onUsed: () => void }) {
+  const [list, setList] = useState<{ id: string; title: string; data: unknown; created_at: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () =>
+    sb.from('templates').select('id,title,data,created_at').eq('kind', props.kind).order('created_at', { ascending: false }).then(({ data }) => setList(data || []));
+  useEffect(() => {
+    load();
+  }, []);
+  async function use(tp: { title: string; data: unknown }) {
+    setBusy(true);
+    await sb.from('plans').update({ active: false }).eq('link_id', props.linkId).eq('kind', props.kind);
+    const { data, error } = await sb.from('plans').insert({ link_id: props.linkId, kind: props.kind, title: tp.title, data: tp.data, active: true }).select('id').single();
+    setBusy(false);
+    if (error) return toast(errText(error));
+    notify('plan', data.id);
+    toast(t("Видано: {name}", { name: props.clientName }));
+    props.onUsed();
+  }
+  return (
+    <Sheet title={t("Бібліотека шаблонів")} onClose={props.onClose}>
+      {!list ? (
+        <Spinner />
+      ) : !list.length ? (
+        <p class="muted">{t("Тут поки порожньо. Відкрийте програму чи меню будь-якого клієнта і натисніть «Зберегти як шаблон», щоб потім видавати їх іншим одним дотиком.")}</p>
+      ) : (
+        <div class="tpl-list">
+          {list.map((tp) => (
+            <div class="row between tpl-item">
+              <span class="grow">
+                <b>{tp.title || t("Без назви")}</b>
+                <span class="muted small"> · {new Date(tp.created_at).toLocaleDateString(locale())}</span>
+              </span>
+              <button class="btn small" disabled={busy} onClick={() => use(tp)}>
+                {t("Видати")}
+              </button>
+              <button
+                class="icon-btn"
+                aria-label={t("Видалити шаблон")}
+                onClick={async () => {
+                  if (!confirm(t("Видалити шаблон «{name}»? Клієнтів, яким його видано, це не зачепить.", { name: tp.title }))) return;
+                  await sb.from('templates').delete().eq('id', tp.id);
+                  load();
+                }}
+              >
+                <Icon n="trash" size={16} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </Sheet>
   );
 }
 

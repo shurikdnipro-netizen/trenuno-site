@@ -27,6 +27,8 @@ create index if not exists links_client_idx on public.links (client_id);
 -- Коли фахівець востаннє відкривав картку клієнта (для позначки «Є оновлення») і чи це демо-клієнт.
 alter table public.links add column if not exists spec_seen_at timestamptz;
 alter table public.links add column if not exists demo boolean not null default false;
+-- Скільки тренувань на тиждень домовились (вказує фахівець).
+alter table public.links add column if not exists per_week integer check (per_week between 1 and 14);
 
 -- Запрошення: фахівець створює код, клієнт відкриває посилання trenuno.com/j/КОД.
 create table if not exists public.invites (
@@ -176,6 +178,17 @@ alter table public.client_info add column if not exists height_cm integer check 
 alter table public.client_info add column if not exists activity text not null default '' check (activity in ('', 'sedentary', 'light', 'moderate', 'high', 'very_high'));
 alter table public.client_info add column if not exists kcal_suggest integer check (kcal_suggest between 800 and 6000);
 alter table public.client_info add column if not exists onboarded_at timestamptz;
+
+-- Бібліотека шаблонів фахівця: програми тренувань і меню, які можна видати будь-якому клієнту.
+create table if not exists public.templates (
+  id uuid primary key default gen_random_uuid(),
+  specialist_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('workout', 'meal')),
+  title text not null default '' check (char_length(title) <= 120),
+  data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists templates_spec_idx on public.templates (specialist_id);
 
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
@@ -479,6 +492,7 @@ alter table public.set_logs enable row level security;
 alter table public.packages enable row level security;
 alter table public.water_days enable row level security;
 alter table public.client_info enable row level security;
+alter table public.templates enable row level security;
 alter table public.push_subs enable row level security;
 alter table public.tg_links enable row level security;
 alter table public.device_tokens enable row level security;
@@ -493,7 +507,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
 grant select, insert, update, delete on public.profiles, public.links, public.invites, public.messages,
-  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.client_info, public.push_subs, public.tg_links
+  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.client_info, public.templates, public.push_subs, public.tg_links
   to authenticated;
 grant execute on function public.can_see_client(uuid), public.in_link(uuid), public.is_link_specialist(uuid),
   public.linked_with(uuid) to authenticated;
@@ -521,6 +535,14 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.mark_client_seen(uuid) from public;
 grant execute on function public.mark_client_seen(uuid) to authenticated;
+
+-- Фахівець вказує, скільки тренувань на тиждень домовились (null — не вказано).
+create or replace function public.set_per_week(p_link uuid, p_n integer) returns void
+language sql security definer set search_path = public as $$
+  update public.links set per_week = p_n where id = p_link and specialist_id = auth.uid();
+$$;
+revoke all on function public.set_per_week(uuid, integer) from public;
+grant execute on function public.set_per_week(uuid, integer) to authenticated;
 
 drop policy if exists links_select on public.links;
 create policy links_select on public.links for select to authenticated
@@ -654,6 +676,11 @@ create policy client_info_select on public.client_info for select to authenticat
 drop policy if exists client_info_write on public.client_info;
 create policy client_info_write on public.client_info for all to authenticated
   using (client_id = auth.uid()) with check (client_id = auth.uid());
+
+-- Шаблони: лише свої.
+drop policy if exists templates_own on public.templates;
+create policy templates_own on public.templates for all to authenticated
+  using (specialist_id = auth.uid()) with check (specialist_id = auth.uid());
 
 -- Push-підписки: лише свої.
 drop policy if exists push_own on public.push_subs;

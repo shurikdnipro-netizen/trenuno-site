@@ -821,7 +821,7 @@ async function demoClient(request: Request, env: AppEnv): Promise<Response> {
   if (!(await allow(request, env, 'demo', 5, 3600))) return fail('Забагато спроб. Спробуйте за годину.', 429);
 
   const ru = b.lang === 'ru';
-  const name = ru ? 'Елена (демо)' : 'Олена (демо)';
+  const name = ru ? 'Елена' : 'Олена';
   const created = await sbJson<{ id: string }>(env, '/auth/v1/admin/users', {
     method: 'POST',
     body: JSON.stringify({
