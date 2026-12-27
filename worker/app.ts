@@ -7,8 +7,10 @@
 //   SUPABASE_ANON_KEY     publishable key (sb_publishable_...) — публічний
 //   SUPABASE_SECRET_KEY   secret key (sb_secret_...) — лише тут, ніколи не на сайті
 //   TELEGRAM_BOT_TOKEN    токен бота від @BotFather (необов'язково)
+//   FIREBASE_SERVICE_ACCOUNT  JSON-ключ Firebase для сповіщень у мобільному застосунку (необов'язково)
 import { asLang, localeOf, money, translate, type Lang } from '../src/app/i18n-core';
 import { Anthropic, analyzeFood, type KcalMedia } from './kcal';
+import { fcmReady, sendFcm } from './fcm';
 import { generateVapidKeys, sendPush, type PushSub, type VapidKeys } from './webpush';
 
 export interface AppEnv {
@@ -21,6 +23,7 @@ export interface AppEnv {
   SUPABASE_ANON_KEY?: string;
   SUPABASE_SECRET_KEY?: string;
   TELEGRAM_BOT_TOKEN?: string;
+  FIREBASE_SERVICE_ACCOUNT?: string; // JSON сервісного акаунта Firebase: сповіщення в мобільний застосунок
   ANTHROPIC_API_KEY?: string;
   CLAUDE_MODEL?: string;
   APP_KCAL_PER_CLIENT?: string; // підрахунків калорій на одного клієнта за добу (фото тарілок — без ліміту)
@@ -145,7 +148,7 @@ async function config(env: AppEnv): Promise<Response> {
   } catch (e) {
     console.error('Telegram getMe:', e);
   }
-  return json({ ready: true, url: env.SUPABASE_URL, key: env.SUPABASE_ANON_KEY, vapidPublicKey, bot });
+  return json({ ready: true, url: env.SUPABASE_URL, key: env.SUPABASE_ANON_KEY, vapidPublicKey, bot, fcm: fcmReady(env.FIREBASE_SERVICE_ACCOUNT) });
 }
 
 // ---------- /api/app/register: реєстрація фахівця ----------
@@ -284,9 +287,11 @@ async function deliver(env: AppEnv, userIds: string[], make: MakeNote) {
 
 async function deliverOne(env: AppEnv, uid: string, note: Note, lang: Lang) {
   const ids = uid;
-  const [subs, tgs] = await Promise.all([
+  const [subs, tgs, devices] = await Promise.all([
     sbJson<(PushSub & { id: string })[]>(env, `/rest/v1/push_subs?user_id=in.(${ids})&select=id,endpoint,p256dh,auth`),
     sbJson<{ chat_id: number | null }[]>(env, `/rest/v1/tg_links?user_id=in.(${ids})&chat_id=not.is.null&select=chat_id`),
+    // Таблиці може ще не бути, доки не запустили оновлений beta.sql: решта сповіщень має працювати.
+    sbJson<{ id: string; token: string }[]>(env, `/rest/v1/device_tokens?user_id=in.(${ids})&select=id,token`).catch(() => []),
   ]);
   const jobs: Promise<unknown>[] = [];
   if (subs.length) {
@@ -299,6 +304,15 @@ async function deliverOne(env: AppEnv, uid: string, note: Note, lang: Lang) {
             if (status >= 400) console.error('push status', status);
           })
           .catch((e) => console.error('push:', e)),
+      );
+    }
+  }
+  if (fcmReady(env.FIREBASE_SERVICE_ACCOUNT)) {
+    for (const d of devices) {
+      jobs.push(
+        sendFcm(env.FIREBASE_SERVICE_ACCOUNT!, d.token, note)
+          .then((r) => (r === 'gone' ? sb(env, `/rest/v1/device_tokens?id=eq.${d.id}`, { method: 'DELETE' }) : null))
+          .catch((e) => console.error('fcm:', e)),
       );
     }
   }
@@ -688,8 +702,113 @@ export async function payReminders(env: AppEnv): Promise<void> {
   console.log('payment reminders sent:', sent);
 }
 
-// ---------- Маршрути ----------
+// ---------- /api/app/support: допомога і скарги ----------
+const TEAM_FORM = 'https://formsubmit.co/ajax/trenuno.team@gmail.com';
+
+async function support(request: Request, env: AppEnv, ctx: ExecutionContext): Promise<Response> {
+  const me = await currentUser(request, env);
+  if (!me) return fail('Увійдіть ще раз.', 401);
+  const b = (await request.json().catch(() => ({}))) as Record<string, string>;
+  const kind = b.kind === 'report' ? 'report' : 'help';
+  const text = String(b.text || '').trim().slice(0, 4000);
+  if (!text) return fail('Опишіть, що сталося.');
+  if (!(await allow(request, env, 'support', 20, 500))) return fail('Забагато спроб. Спробуйте за годину.', 429);
+  let link: string | null = null;
+  if (/^[0-9a-f-]{36}$/.test(String(b.link_id || ''))) {
+    const l = await sbJson<{ id: string }[]>(env, `/rest/v1/links?id=eq.${b.link_id}&or=(client_id.eq.${me.id},specialist_id.eq.${me.id})&select=id`);
+    link = l[0]?.id || null;
+  }
+  const row = {
+    kind,
+    user_id: me.id,
+    link_id: link,
+    body: text,
+    contact: String(b.contact || '').slice(0, 200),
+    shot: String(b.shot || '').slice(0, 2000),
+    device: String(b.device || '').slice(0, 400),
+  };
+  // Спершу в базу, щоб звернення не загубилося, навіть якщо лист не дійде.
+  await sbJson(env, '/rest/v1/support_requests', { method: 'POST', body: JSON.stringify(row) });
+  ctx.waitUntil(
+    fetch(TEAM_FORM, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json', origin: SITE, referer: `${SITE}/app/` },
+      body: JSON.stringify({
+        _subject: kind === 'report' ? '⚠️ Trenuno: СКАРГА (відповісти за 24 години)' : 'Trenuno: потрібна допомога (мобільний застосунок)',
+        _template: 'table',
+        _captcha: 'false',
+        Повідомлення: text,
+        Контакт: row.contact || '—',
+        Скриншот: row.shot || '—',
+        'ID користувача': me.id,
+        "Зв'язок": link || '—',
+        Пристрій: row.device,
+      }),
+    })
+      .then(async (r) => {
+        if (!r.ok) console.error('support mail:', r.status, (await r.text()).slice(0, 200));
+      })
+      .catch((e) => console.error('support mail:', e)),
+  );
+  return json({ ok: true });
+}
+
+// ---------- /api/app/delete-account: видалення акаунта з усіма даними ----------
+async function listFiles(env: AppEnv, prefix: string): Promise<string[]> {
+  const out: string[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const items = await sbJson<{ name: string; id: string | null }[]>(env, '/storage/v1/object/list/media', {
+      method: 'POST',
+      body: JSON.stringify({ prefix, limit: 1000, offset }),
+    });
+    for (const i of items) {
+      // id === null — це підпапка (food, weight, chat…)
+      if (i.id === null) out.push(...(await listFiles(env, `${prefix}${i.name}/`)));
+      else out.push(prefix + i.name);
+    }
+    if (items.length < 1000) return out;
+  }
+}
+
+async function deleteAccount(request: Request, env: AppEnv): Promise<Response> {
+  const me = await currentUser(request, env);
+  if (!me) return fail('Увійдіть ще раз.', 401);
+  const b = (await request.json().catch(() => ({}))) as { confirm?: boolean };
+  if (b.confirm !== true) return fail('Підтвердьте видалення.');
+  // Фото лежать у папці з id користувача. Фото, які фахівець надсилав у чат, — у папках клієнтів.
+  const files = await listFiles(env, `${me.id}/`);
+  const sent = await sbJson<{ photo_path: string }[]>(env, `/rest/v1/messages?sender_id=eq.${me.id}&photo_path=not.is.null&select=photo_path`);
+  const all = [...new Set([...files, ...sent.map((m) => m.photo_path)])];
+  for (let i = 0; i < all.length; i += 500) {
+    await sbJson(env, '/storage/v1/object/media', { method: 'DELETE', body: JSON.stringify({ prefixes: all.slice(i, i + 500) }) });
+  }
+  // Решта (профіль, зв'язки, чати, плани, вага, оплати, підписки) видаляється каскадом.
+  await sbJson(env, `/auth/v1/admin/users/${me.id}`, { method: 'DELETE' });
+  return json({ ok: true });
+}
+
+// Мобільний застосунок відкриває сторінку зі свого пристрою, тож його запити приходять з цих адрес.
+const NATIVE_ORIGINS = ['https://localhost', 'capacitor://localhost'];
+
 export async function handleApp(request: Request, env: AppEnv, ctx: ExecutionContext, path: string): Promise<Response> {
+  const origin = request.headers.get('origin') || '';
+  if (!path.startsWith('/api/app/') || !NATIVE_ORIGINS.includes(origin)) return route(request, env, ctx, path);
+  const cors = {
+    'access-control-allow-origin': origin,
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'authorization, content-type',
+    'access-control-max-age': '86400',
+    vary: 'Origin',
+  };
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  const res = await route(request, env, ctx, path);
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+  return out;
+}
+
+// ---------- Маршрути ----------
+async function route(request: Request, env: AppEnv, ctx: ExecutionContext, path: string): Promise<Response> {
   try {
     if (path === '/api/app/config') return await config(env);
     if (path === '/api/telegram/setup') return await telegramSetup(env);
@@ -701,6 +820,8 @@ export async function handleApp(request: Request, env: AppEnv, ctx: ExecutionCon
     if (path === '/api/app/login-code') return await loginCode(request, env);
     if (path === '/api/app/notify') return await notify(request, env, ctx);
     if (path === '/api/app/food-kcal') return await foodKcal(request, env);
+    if (path === '/api/app/support') return await support(request, env, ctx);
+    if (path === '/api/app/delete-account') return await deleteAccount(request, env);
     return fail('Не знайдено.', 404);
   } catch (e) {
     console.error('app api:', e);

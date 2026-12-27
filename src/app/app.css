@@ -52,6 +52,8 @@ ol.steps li { margin: 4px 0; }
 .btn.ghost { background: var(--soft); color: var(--ink); border: 1px solid var(--line); }
 .btn.small { min-height: 38px; padding: 7px 12px; font-size: 15px; border-radius: 11px; }
 .btn.wide { width: 100%; }
+.btn.danger { background: var(--red); }
+.link.danger { color: var(--red); }
 .link { border: 0; background: none; color: var(--teal); padding: 6px 0; font-weight: 600; text-align: left; }
 .icon-btn { display: inline-grid; place-items: center; border: 0; background: none; width: 44px; height: 44px; border-radius: 12px; color: var(--ink); flex: none; }
 .icon-btn:hover { background: var(--soft); }

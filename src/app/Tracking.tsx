@@ -173,6 +173,15 @@ function FoodCard(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => v
 }
 
 // ---------- Калорії по фото: рахуємо лише за натисканням ----------
+// Перед першим підрахунком пояснюємо, куди піде фото (цього вимагає й Apple, правило 5.1.2).
+function aiConsent(): boolean {
+  const KEY = 'trenuno-ai-ok';
+  if (localStorage.getItem(KEY)) return true;
+  const ok = confirm(t("Щоб порахувати калорії, це фото буде надіслано сервісу штучного інтелекту Claude компанії Anthropic. Результат приблизний і не є медичною порадою. Продовжити?"));
+  if (ok) localStorage.setItem(KEY, '1');
+  return ok;
+}
+
 function KcalBlock(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => void }) {
   const [k, setK] = useState<FoodKcal | null>(props.f.kcal);
   const [busy, setBusy] = useState(false);
@@ -184,6 +193,7 @@ function KcalBlock(props: { f: FoodLog; asSpecialist: boolean; onChanged: () => 
         class="btn small ghost kcal-btn"
         disabled={busy}
         onClick={async () => {
+          if (!aiConsent()) return;
           setBusy(true);
           try {
             const r = await api<{ kcal: FoodKcal }>('food-kcal', { id: props.f.id });

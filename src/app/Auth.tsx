@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { api, errText, isIOS, isStandalone, sb } from './lib';
 import { Consent, Icon, LangSwitch } from './ui';
 import { t } from './i18n';
+import { HOME, native } from './platform';
 
 // Вхід за одноразовим ключем, який видав сервер (без листа на пошту).
 async function signInWithToken(token: string) {
@@ -46,7 +47,7 @@ export function Auth(props: { joinCode: string | null; onDone: () => void }) {
         )}
         {tab !== 'register' && (
           <button class="link" onClick={() => setTab('register')}>
-            {t("Я фахівець: зареєструватися (бета безкоштовна)")}
+            {native ? t("Я фахівець: зареєструватися") : t("Я фахівець: зареєструватися (бета безкоштовна)")}
           </button>
         )}
       </div>
@@ -107,7 +108,7 @@ function CodeForm(props: { joinCode: string | null; onDone: () => void }) {
         if (name.trim()) await sb.from('profiles').update({ full_name: name.trim() }).eq('id', (await sb.auth.getUser()).data.user!.id);
         sessionStorage.setItem('trenuno-just-joined', '1');
       }
-      history.replaceState(null, '', '/app/');
+      history.replaceState(null, '', HOME);
       props.onDone();
     } catch (e) {
       setErr(errText(e));
@@ -218,7 +219,7 @@ function RegisterForm(props: { onDone: () => void }) {
   return (
     <form class="card form" onSubmit={submit}>
       <h1>{t("Реєстрація фахівця")}</h1>
-      <p class="muted">{t("Бета безкоштовна. Клієнтів ви запросите кодом, їм реєстрація не потрібна.")}</p>
+      <p class="muted">{native ? t("Клієнтів ви запросите кодом, їм реєстрація не потрібна.") : t("Бета безкоштовна. Клієнтів ви запросите кодом, їм реєстрація не потрібна.")}</p>
       <label>
         {t("Ім'я та прізвище")}
         <input value={f.name} onInput={set('name')} autocomplete="name" required />

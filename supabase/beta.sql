@@ -159,6 +159,30 @@ create table if not exists public.push_subs (
   created_at timestamptz not null default now()
 );
 
+-- Телефони з мобільним застосунком (App Store / Google Play): токен для сповіщень Firebase.
+create table if not exists public.device_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  token text not null unique check (length(token) between 20 and 4096),
+  platform text not null check (platform in ('ios', 'android')),
+  updated_at timestamptz not null default now()
+);
+create index if not exists device_tokens_user_idx on public.device_tokens (user_id);
+
+-- Звернення до команди Trenuno: допомога і скарги. Пише й читає лише сервер;
+-- переглянути можна в Supabase → Table Editor → support_requests.
+create table if not exists public.support_requests (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('help', 'report')),
+  user_id uuid references public.profiles (id) on delete set null,
+  link_id uuid references public.links (id) on delete set null,
+  body text not null,
+  contact text not null default '',
+  shot text not null default '',
+  device text not null default '',
+  created_at timestamptz not null default now()
+);
+
 -- Telegram: код для підключення бота і номер чату. Видно лише самому користувачу.
 create table if not exists public.tg_links (
   user_id uuid primary key references public.profiles (id) on delete cascade,
@@ -389,6 +413,15 @@ drop trigger if exists checks_package on public.checks;
 create trigger checks_package after insert on public.checks
   for each row execute function public.packages_auto_deduct();
 
+-- Запам'ятати телефон для сповіщень. Якщо на ньому раніше був інший акаунт, токен переходить новому.
+create or replace function public.register_device(p_token text, p_platform text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Немає доступу'; end if;
+  insert into device_tokens (user_id, token, platform) values (auth.uid(), p_token, p_platform)
+  on conflict (token) do update set user_id = excluded.user_id, platform = excluded.platform, updated_at = now();
+end $$;
+
 -- Позначити повідомлення в чаті прочитаними.
 create or replace function public.mark_read(p_link uuid) returns void
 language sql security definer set search_path = public as $$
@@ -418,6 +451,8 @@ alter table public.set_logs enable row level security;
 alter table public.packages enable row level security;
 alter table public.push_subs enable row level security;
 alter table public.tg_links enable row level security;
+alter table public.device_tokens enable row level security;
+alter table public.support_requests enable row level security;
 alter table public.app_secrets enable row level security;
 alter table public.login_codes enable row level security;
 
@@ -434,7 +469,7 @@ grant execute on function public.can_see_client(uuid), public.in_link(uuid), pub
   public.linked_with(uuid) to authenticated;
 
 -- Застосунок не має прямого доступу до службових таблиць.
-revoke all on public.app_secrets, public.login_codes from anon, authenticated;
+revoke all on public.app_secrets, public.login_codes, public.support_requests from anon, authenticated;
 revoke all on all tables in schema public from anon;
 
 -- Профіль: бачу себе і тих, з ким пов'язаний; міняти можу лише ім'я і режим.
@@ -448,13 +483,13 @@ revoke insert, update, delete on public.profiles from authenticated;
 grant select on public.profiles to authenticated;
 grant update (full_name, spec_mode) on public.profiles to authenticated;
 
--- Зв'язки: бачать обидва; видалити може фахівець. Створюються лише через accept_invite.
+-- Зв'язки: бачать обидва; розірвати може кожен із двох. Створюються лише через accept_invite.
 drop policy if exists links_select on public.links;
 create policy links_select on public.links for select to authenticated
   using (auth.uid() in (specialist_id, client_id));
 drop policy if exists links_delete on public.links;
 create policy links_delete on public.links for delete to authenticated
-  using (specialist_id = auth.uid());
+  using (auth.uid() in (specialist_id, client_id));
 revoke insert, update on public.links from authenticated;
 
 -- Запрошення: фахівець бачить і видаляє свої.
@@ -571,6 +606,16 @@ drop policy if exists push_own on public.push_subs;
 create policy push_own on public.push_subs for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- Телефони: бачу й видаляю свої; додаються через register_device().
+drop policy if exists device_tokens_select on public.device_tokens;
+create policy device_tokens_select on public.device_tokens for select to authenticated
+  using (user_id = auth.uid());
+drop policy if exists device_tokens_delete on public.device_tokens;
+create policy device_tokens_delete on public.device_tokens for delete to authenticated
+  using (user_id = auth.uid());
+revoke all on public.device_tokens from authenticated;
+grant select, delete on public.device_tokens to authenticated;
+
 -- Telegram: бачу лише свій код; відключити можу сам.
 drop policy if exists tg_select on public.tg_links;
 create policy tg_select on public.tg_links for select to authenticated
@@ -579,10 +624,10 @@ revoke insert, update, delete on public.tg_links from authenticated;
 
 grant execute on function public.create_invite(text), public.accept_invite(text),
   public.comment_food(uuid, text), public.mark_read(uuid), public.set_food_kcal(uuid, integer),
-  public.client_mark_paid(uuid), public.confirm_payment(uuid, boolean) to authenticated;
+  public.client_mark_paid(uuid), public.confirm_payment(uuid, boolean), public.register_device(text, text) to authenticated;
 revoke execute on function public.create_invite(text), public.accept_invite(text),
   public.comment_food(uuid, text), public.mark_read(uuid), public.set_food_kcal(uuid, integer),
-  public.client_mark_paid(uuid), public.confirm_payment(uuid, boolean) from anon, public;
+  public.client_mark_paid(uuid), public.confirm_payment(uuid, boolean), public.register_device(text, text) from anon, public;
 
 -- ===================== Фото (Storage) =====================
 -- Приватна папка «media». Шлях фото завжди починається з id клієнта: <client_id>/....

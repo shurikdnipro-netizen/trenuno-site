@@ -1,6 +1,7 @@
 // Спільне для застосунку: підключення до Supabase, сервер Trenuno, фото, дати.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { lang, locale, t } from './i18n';
+import { native, siteUrl } from './platform';
 
 export type Mode = 'both' | 'trainer' | 'nutri';
 export interface Profile {
@@ -132,17 +133,18 @@ export interface AppConfig {
   key?: string;
   vapidPublicKey?: string | null;
   bot?: string | null;
+  fcm?: boolean; // сервер уміє надсилати сповіщення в мобільний застосунок
 }
 
 export let sb: SupabaseClient;
 export let config: AppConfig = { ready: false };
 
 export async function initSupabase(): Promise<AppConfig> {
-  const res = await fetch('/api/app/config', { cache: 'no-store' });
+  const res = await fetch(siteUrl('/api/app/config'), { cache: 'no-store' });
   config = res.ok ? await res.json() : { ready: false };
   if (config.ready && config.url && config.key) {
     sb = createClient(config.url, config.key, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'trenuno-auth', detectSessionInUrl: false },
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'trenuno-auth', detectSessionInUrl: false, ...(native ? { storage: native.storage } : {}) },
     });
   }
   return config;
@@ -153,7 +155,7 @@ export async function api<T = any>(path: string, body: unknown = {}): Promise<T>
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   const session = sb ? (await sb.auth.getSession()).data.session : null;
   if (session) headers.authorization = `Bearer ${session.access_token}`;
-  const res = await fetch(`/api/app/${path}`, { method: 'POST', headers, body: JSON.stringify({ lang, ...(body as object) }) });
+  const res = await fetch(siteUrl(`/api/app/${path}`), { method: 'POST', headers, body: JSON.stringify({ lang, ...(body as object) }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ? t(data.error) : t("Помилка. Спробуйте ще раз."));
   return data as T;
@@ -260,6 +262,7 @@ export function firstName(n: string): string {
 // ---------- Пристрій ----------
 
 export const isStandalone = () =>
+  Boolean(native) ||
   window.matchMedia('(display-mode: standalone)').matches ||
   (navigator as unknown as { standalone?: boolean }).standalone === true;
 export const isIOS = () =>
@@ -278,7 +281,7 @@ export function pushSupported(): boolean {
 }
 
 export async function registerSW(): Promise<ServiceWorkerRegistration | null> {
-  if (!('serviceWorker' in navigator)) return null;
+  if (native || !('serviceWorker' in navigator)) return null;
   try {
     return await navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' });
   } catch (e) {
@@ -288,6 +291,12 @@ export async function registerSW(): Promise<ServiceWorkerRegistration | null> {
 }
 
 export async function pushState(): Promise<'on' | 'off' | 'denied' | 'unsupported'> {
+  if (native) {
+    if (!config.fcm) return 'unsupported';
+    const p = await native.pushPermission();
+    if (p !== 'granted') return p === 'denied' ? 'denied' : 'off';
+    return localStorage.getItem(PUSH_OFF) ? 'off' : 'on';
+  }
   if (!pushSupported() || !config.vapidPublicKey) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
   const reg = await navigator.serviceWorker.getRegistration('/app/');
@@ -296,6 +305,12 @@ export async function pushState(): Promise<'on' | 'off' | 'denied' | 'unsupporte
 }
 
 export async function enablePush(userId: string): Promise<void> {
+  if (native) {
+    if (!(await native.requestPush())) throw new Error(t("Сповіщення заборонені в налаштуваннях телефона."));
+    localStorage.removeItem(PUSH_OFF);
+    await registerNativePush();
+    return;
+  }
   if (!pushSupported() || !config.vapidPublicKey) throw new Error(t("Цей браузер не підтримує сповіщення."));
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error(t("Сповіщення заборонені в налаштуваннях телефона."));
@@ -316,7 +331,33 @@ export async function enablePush(userId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+// Мобільний застосунок: сповіщення йдуть через Firebase (Android) і Firebase → Apple (iPhone).
+const PUSH_OFF = 'trenuno-push-off';
+
+async function registerNativePush(): Promise<void> {
+  const token = await native!.pushToken();
+  const { error } = await sb.rpc('register_device', { p_token: token, p_platform: native!.platform });
+  if (error) throw new Error(error.message);
+}
+
+// Токен телефона час від часу змінюється, тож оновлюємо його при кожному запуску.
+export async function refreshNativePush(): Promise<void> {
+  if (!native) return;
+  try {
+    if ((await pushState()) === 'on') await registerNativePush();
+  } catch (e) {
+    console.warn('push refresh', e);
+  }
+}
+
 export async function disablePushHere(): Promise<void> {
+  if (native) {
+    if ((await pushState()) !== 'on') return;
+    const token = await native.pushToken();
+    await sb.from('device_tokens').delete().eq('token', token);
+    await native.deletePushToken();
+    return;
+  }
   const reg = await navigator.serviceWorker?.getRegistration('/app/');
   const sub = reg ? await reg.pushManager.getSubscription() : null;
   if (sub) {

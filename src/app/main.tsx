@@ -3,9 +3,10 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Auth } from './Auth';
 import { Client } from './Client';
-import { initSupabase, registerSW, sb, type Profile } from './lib';
+import { initSupabase, refreshNativePush, registerSW, sb, type Profile } from './lib';
 import { Specialist } from './Specialist';
-import { BigPhoto, Spinner, Toasts } from './ui';
+import { BigPhoto, PhotoSource, Spinner, Toasts } from './ui';
+import { HOME, native } from './platform';
 import { lang, t } from './i18n';
 
 type State = { kind: 'loading' } | { kind: 'not-ready' } | { kind: 'error'; msg: string } | { kind: 'auth' } | { kind: 'in'; me: Profile };
@@ -31,11 +32,12 @@ function App() {
       // Відкрили посилання-запрошення, вже маючи акаунт: додаємо фахівця.
       if (joinCode && me.role === 'client') {
         await sb.rpc('accept_invite', { p_code: joinCode });
-        history.replaceState(null, '', '/app/');
+        history.replaceState(null, '', HOME);
       }
       // Мова потрібна серверу для сповіщень і Telegram.
       if (data.session.user.user_metadata?.lang !== lang) sb.auth.updateUser({ data: { lang } }).catch(() => {});
       setSt({ kind: 'in', me: me as Profile });
+      refreshNativePush();
     } catch (e) {
       console.error(e);
       setSt({ kind: 'error', msg: (e as Error).message || String(e) });
@@ -68,7 +70,7 @@ function App() {
     body = (
       <div class="boot">
         <img src="/app/icon-192.png" width="64" height="64" alt="" />
-        <h1>{t("Trenuno бета")}</h1>
+        <h1>{native ? 'Trenuno' : t("Trenuno бета")}</h1>
         <p class="muted">{t("Ми саме налаштовуємо застосунок. Зазирніть трохи пізніше.")}</p>
       </div>
     );
@@ -92,6 +94,7 @@ function App() {
       {body}
       <Toasts />
       <BigPhoto />
+      <PhotoSource />
     </>
   );
 }

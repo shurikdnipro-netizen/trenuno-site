@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { photoUrls, sb } from './lib';
 import { lang, setLang, t } from './i18n';
 import { LANGS } from './i18n-core';
+import { native, onBack, siteUrl } from './platform';
 
 // ---------- Маршрут у адресі після # ----------
 export function useHash(): string[] {
@@ -47,7 +48,11 @@ export function Sheet(props: { title: string; onClose: () => void; children: Com
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && props.onClose();
     addEventListener('keydown', k);
-    return () => removeEventListener('keydown', k);
+    const off = onBack(() => props.onClose());
+    return () => {
+      removeEventListener('keydown', k);
+      off();
+    };
   }, []);
   return (
     <div class="sheet-bg" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
@@ -97,6 +102,7 @@ export function BigPhoto() {
   useEffect(() => {
     bigFn = setU;
   }, []);
+  useEffect(() => (u ? onBack(() => setU(null)) : undefined), [u]);
   if (!u) return null;
   return (
     <div class="big-photo" onClick={() => setU(null)}>
@@ -106,7 +112,45 @@ export function BigPhoto() {
 }
 
 // ---------- Кнопка вибору фото ----------
+// У мобільному застосунку: «Камера» або «Галерея» через системні вікна телефона.
+let askFn: ((pick: (f: File) => void) => void) | null = null;
+export function PhotoSource() {
+  const [pick, setPick] = useState<{ fn: (f: File) => void } | null>(null);
+  useEffect(() => {
+    askFn = (fn) => setPick({ fn });
+  }, []);
+  if (!native || !pick) return null;
+  const from = async (source: 'camera' | 'gallery') => {
+    setPick(null);
+    try {
+      const f = await native!.pickPhoto(source);
+      if (f) pick.fn(f);
+    } catch (e) {
+      console.warn('photo', e);
+      toast(t("Немає доступу до фото. Дозвольте його в налаштуваннях телефона."));
+    }
+  };
+  return (
+    <Sheet title={t("Додати фото")} onClose={() => setPick(null)}>
+      <div class="form">
+        <button class="btn" onClick={() => from('camera')}>
+          <Icon n="camera" /> {t("Сфотографувати")}
+        </button>
+        <button class="btn ghost" onClick={() => from('gallery')}>
+          {t("Вибрати з галереї")}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
 export function PhotoPick(props: { onPick: (f: File) => void; label?: string; class?: string; camera?: boolean }) {
+  if (native)
+    return (
+      <button type="button" class={props.class || 'btn ghost'} aria-label={props.label || t("Фото")} onClick={() => askFn?.(props.onPick)}>
+        <Icon n="camera" /> {props.label ?? t("Фото")}
+      </button>
+    );
   return (
     <label class={props.class || 'btn ghost'}>
       <Icon n="camera" /> {props.label ?? t("Фото")}
@@ -160,6 +204,7 @@ const P: Record<string, string> = {
   copy: 'M8 8h12v12H8zM4 16V4h12',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  flag: 'M5 21V4h12l-2 4 2 4H5',
   file: 'M6 3h8l5 5v13H6zM14 3v5h5',
 };
 export function Icon(props: { n: string; size?: number }) {
@@ -230,7 +275,10 @@ export function LangSwitch(props: { class?: string }) {
 }
 
 export function privacyUrl(): string {
-  return lang === 'ru' ? '/ru/konfidencialnost/' : '/pryvatnist/';
+  return siteUrl(lang === 'ru' ? '/ru/konfidencialnost/' : '/pryvatnist/');
+}
+export function termsUrl(): string {
+  return siteUrl(lang === 'ru' ? '/ru/usloviya/' : '/umovy/');
 }
 
 // Згода з політикою приватності (під час реєстрації фахівця і першого входу клієнта).
@@ -242,6 +290,10 @@ export function Consent(props: { checked: boolean; onChange: (v: boolean) => voi
         {t("Погоджуюся з")}{' '}
         <a href={privacyUrl()} target="_blank" rel="noopener">
           {t("Політикою приватності")}
+        </a>
+        {', '}
+        <a href={termsUrl()} target="_blank" rel="noopener">
+          {t("Умовами користування")}
         </a>{' '}
         {t("і обробкою моїх даних (фото, вага) для супроводу фахівцем.")}
       </span>
