@@ -8,7 +8,7 @@
 //   SUPABASE_SECRET_KEY   secret key (sb_secret_...) — лише тут, ніколи не на сайті
 //   TELEGRAM_BOT_TOKEN    токен бота від @BotFather (необов'язково)
 //   FIREBASE_SERVICE_ACCOUNT  JSON-ключ Firebase для сповіщень у мобільному застосунку (необов'язково)
-import { asLang, localeOf, money, translate, type Lang } from '../src/app/i18n-core';
+import { asLang, localeOf, mealName, money, translate, type Lang } from '../src/app/i18n-core';
 import { Anthropic, analyzeFood, type KcalMedia } from './kcal';
 import { fcmReady, sendFcm } from './fcm';
 import { generateVapidKeys, sendPush, type PushSub, type VapidKeys } from './webpush';
@@ -366,11 +366,21 @@ async function notify(request: Request, env: AppEnv, ctx: ExecutionContext): Pro
       tag: `chat-${m.link_id}`,
     });
   } else if (b.type === 'food') {
-    const f = (await sbJson<{ client_id: string; meal: string }[]>(env, `/rest/v1/food_logs?id=eq.${id}&select=client_id,meal`))[0];
+    const f = (await sbJson<{ client_id: string; meal: string; note: string; photo_path: string | null }[]>(
+      env,
+      `/rest/v1/food_logs?id=eq.${id}&select=client_id,meal,note,photo_path`,
+    ))[0];
     if (!f || f.client_id !== me.id) return fail('Немає доступу.', 403);
     to = await specialistsOf(me.id);
     const title = await name(me.id);
-    note = (L) => ({ title, body: L('🍽 Фото тарілки') + (f.meal ? ` (${L(f.meal).toLowerCase()})` : ''), url: `/app/#client/${me.id}/food`, tag: `food-${me.id}` });
+    note = (L, lang) => ({
+      title,
+      body:
+        (f.photo_path ? L('🍽 Фото тарілки') : '📝 ' + short(f.note, 80)) +
+        (f.meal ? ` (${mealName(lang, f.meal).toLowerCase()})` : ''),
+      url: `/app/#client/${me.id}/food`,
+      tag: `food-${me.id}`,
+    });
   } else if (b.type === 'weight') {
     const w = (await sbJson<{ client_id: string; kg: number }[]>(env, `/rest/v1/weights?id=eq.${id}&select=client_id,kg`))[0];
     if (!w || w.client_id !== me.id) return fail('Немає доступу.', 403);

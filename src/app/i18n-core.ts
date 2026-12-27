@@ -30,3 +30,9 @@ export function money(amount: number, currency: string, lang: Lang): string {
   if (currency === 'EUR') return `€${n}`;
   return `${n} грн`;
 }
+
+// Назва прийому їжі: «Перекус 2» зберігається українською, показуємо мовою користувача.
+export function mealName(lang: Lang, m: string): string {
+  const x = /^Перекус (\d+)$/.exec(m || '');
+  return x ? `${translate(lang, 'Перекус')} ${x[1]}` : translate(lang, m);
+}
