@@ -149,6 +149,15 @@ create table if not exists public.packages (
 );
 create index if not exists packages_link_idx on public.packages (link_id, created_at desc);
 
+-- Вода: скільки клієнт випив за день (мл). Один рядок на день.
+create table if not exists public.water_days (
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  day date not null default current_date,
+  ml integer not null default 0 check (ml >= 0 and ml <= 10000),
+  updated_at timestamptz not null default now(),
+  primary key (client_id, day)
+);
+
 -- Підписки на сповіщення на телефоні (web push).
 create table if not exists public.push_subs (
   id uuid primary key default gen_random_uuid(),
@@ -416,6 +425,7 @@ alter table public.food_logs enable row level security;
 alter table public.payments enable row level security;
 alter table public.set_logs enable row level security;
 alter table public.packages enable row level security;
+alter table public.water_days enable row level security;
 alter table public.push_subs enable row level security;
 alter table public.tg_links enable row level security;
 alter table public.app_secrets enable row level security;
@@ -428,7 +438,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
 grant select, insert, update, delete on public.profiles, public.links, public.invites, public.messages,
-  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.push_subs, public.tg_links
+  public.plans, public.checks, public.weights, public.food_logs, public.payments, public.set_logs, public.packages, public.water_days, public.push_subs, public.tg_links
   to authenticated;
 grant execute on function public.can_see_client(uuid), public.in_link(uuid), public.is_link_specialist(uuid),
   public.linked_with(uuid) to authenticated;
@@ -565,6 +575,14 @@ create policy packages_delete on public.packages for delete to authenticated
 revoke insert, update on public.packages from authenticated;
 grant insert (link_id, title, total, used, auto_deduct) on public.packages to authenticated;
 grant update (title, total, used, auto_deduct, active) on public.packages to authenticated;
+
+-- Вода: клієнт веде свою, фахівці клієнта бачать.
+drop policy if exists water_select on public.water_days;
+create policy water_select on public.water_days for select to authenticated
+  using (can_see_client(client_id));
+drop policy if exists water_write on public.water_days;
+create policy water_write on public.water_days for all to authenticated
+  using (client_id = auth.uid()) with check (client_id = auth.uid());
 
 -- Push-підписки: лише свої.
 drop policy if exists push_own on public.push_subs;
