@@ -536,6 +536,7 @@ export function AddWeight(props: { clientId: string; onClose: () => void; onSave
 export function WeightPanel(props: { clientId: string; asSpecialist: boolean; reload?: number }) {
   const [items, setItems] = useState<Weight[] | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Weight | null>(null);
   const [n, setN] = useState(0);
   useEffect(() => {
     sb.from('weights')
@@ -571,33 +572,42 @@ export function WeightPanel(props: { clientId: string; asSpecialist: boolean; re
               </div>
             )}
           </div>
-          <WeightChart points={items.map((w) => ({ day: w.created_at, kg: Number(w.kg) }))} />
+          {items.length > 1 ? (
+            <WeightChart points={items.map((w) => ({ day: w.created_at, kg: Number(w.kg) }))} />
+          ) : (
+            <p class="muted small">{t("Це перший замір, він стане точкою старту. Різницю й графік видно після наступного.")}</p>
+          )}
         </div>
       ) : (
         <Empty icon="⚖️">{props.asSpecialist ? t("Клієнт ще не записував вагу.") : t("Записуйте вагу раз на кілька днів, вранці натщесерце.")}</Empty>
       )}
       <div class="w-list">
         {items.map((w) => (
-          <div class="w-row">
+          <div class="w-row" onClick={() => !props.asSpecialist && setEditing(w)} role={props.asSpecialist ? undefined : 'button'}>
             <span>{dayLabel(w.day)}</span>
             <b>{w.kg} {t("кг")}</b>
-            {w.photo_path ? <Photo path={w.photo_path} class="thumb" alt={t("Фото ваг")} /> : <span />}
-            {!props.asSpecialist && (
-              <button
-                class="icon-btn"
-                aria-label={t("Видалити")}
-                onClick={async () => {
-                  if (!confirm(t("Видалити цей запис?"))) return;
-                  await sb.from('weights').delete().eq('id', w.id);
-                  setN(n + 1);
-                }}
-              >
-                <Icon n="trash" size={16} />
-              </button>
+            {w.photo_path ? (
+              <span onClick={(e) => e.stopPropagation()}>
+                <Photo path={w.photo_path} class="thumb" alt={t("Фото ваг")} />
+              </span>
+            ) : (
+              <span />
             )}
+            {!props.asSpecialist ? <span class="muted">✏️</span> : <span />}
           </div>
         ))}
       </div>
+      {!props.asSpecialist && items.length > 0 && <p class="muted small">{t("Натисніть на замір, щоб змінити або видалити його.")}</p>}
+      {editing && (
+        <EditWeight
+          w={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            setN(n + 1);
+          }}
+        />
+      )}
       {adding && (
         <AddWeight
           clientId={props.clientId}
@@ -609,5 +619,48 @@ export function WeightPanel(props: { clientId: string; asSpecialist: boolean; re
         />
       )}
     </div>
+  );
+}
+
+// Змінити або видалити замір ваги.
+function EditWeight(props: { w: Weight; onClose: () => void; onSaved: () => void }) {
+  const [kg, setKg] = useState(String(props.w.kg));
+  const [day, setDay] = useState(props.w.day);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const v = Number(kg.replace(',', '.'));
+    if (!(v > 20 && v < 400)) return toast(t("Перевірте число"));
+    if (!day || day > today()) return toast(t("Перевірте дату"));
+    setBusy(true);
+    const { error } = await sb.from('weights').update({ kg: v, day }).eq('id', props.w.id);
+    setBusy(false);
+    if (error) return toast(errText(error));
+    props.onSaved();
+  }
+  async function remove() {
+    if (!confirm(t("Видалити цей запис?"))) return;
+    const { error } = await sb.from('weights').delete().eq('id', props.w.id);
+    if (error) return toast(errText(error));
+    props.onSaved();
+  }
+  return (
+    <Sheet title={t("Змінити замір")} onClose={props.onClose}>
+      <div class="form">
+        <label>
+          {t("Вага, кг")}
+          <input inputMode="decimal" value={kg} onInput={(e) => setKg((e.target as HTMLInputElement).value)} />
+        </label>
+        <label>
+          {t("Дата")}
+          <input type="date" max={today()} value={day} onInput={(e) => setDay((e.target as HTMLInputElement).value)} />
+        </label>
+        <button class="btn" disabled={busy} onClick={save}>
+          {busy ? t("Зберігаємо…") : t("Зберегти")}
+        </button>
+        <button class="btn ghost" onClick={remove}>
+          <Icon n="trash" size={16} /> {t("Видалити")}
+        </button>
+      </div>
+    </Sheet>
   );
 }
