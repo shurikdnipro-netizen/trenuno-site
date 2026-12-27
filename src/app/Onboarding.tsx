@@ -39,7 +39,7 @@ export interface OnbInit {
   kg?: number | null;
 }
 
-export function Onboarding(props: { clientId: string; firstName: string; specName: string; onDone: () => void; init?: OnbInit }) {
+export function Onboarding(props: { clientId: string; firstName: string; fullName?: string; specName: string; onDone: () => void; init?: OnbInit }) {
   const i0 = props.init || {};
   const [step, setStep] = useState(0);
   const [sex, setSex] = useState(i0.sex || '');
@@ -49,6 +49,7 @@ export function Onboarding(props: { clientId: string; firstName: string; specNam
   const [goal, setGoal] = useState(i0.goal || '');
   const [activity, setActivity] = useState(i0.activity || '');
   const [health, setHealth] = useState(i0.health || '');
+  const [name, setName] = useState(props.fullName || '');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<number | null | undefined>(undefined);
   const N = 5;
@@ -76,6 +77,9 @@ export function Onboarding(props: { clientId: string; firstName: string; specNam
       setBusy(false);
       return toast(errText(error));
     }
+    if (props.fullName !== undefined && name.trim() && name.trim() !== props.fullName) {
+      await sb.from('profiles').update({ full_name: name.trim().slice(0, 80) }).eq('id', props.clientId);
+    }
     if (kgOk) {
       const { count } = await sb.from('weights').select('id', { count: 'exact', head: true }).eq('client_id', props.clientId);
       if (!count) await sb.from('weights').insert({ client_id: props.clientId, day: today(), kg: kgOk });
@@ -96,7 +100,7 @@ export function Onboarding(props: { clientId: string; firstName: string; specNam
       <div class="onb">
         <div class="onb-body center">
           <div class="onb-big">🎉</div>
-          <h1>{t("Дякуємо, {name}!", { name: props.firstName })}</h1>
+          <h1>{t("Дякуємо, {name}!", { name: (name.trim() || props.firstName).split(' ')[0] })}</h1>
           {result ? (
             <>
               <p>{t("Орієнтовна норма на день:")}</p>
@@ -138,6 +142,12 @@ export function Onboarding(props: { clientId: string; firstName: string; specNam
           <>
             <h1>{t("Кілька питань, щоб {spec} краще підібрав(-ла) програму", { spec: props.specName })}</h1>
             <p class="muted">{t("Займе хвилину. Будь-яке питання можна пропустити.")}</p>
+            {props.fullName !== undefined && (
+              <label class="form">
+                <b>{t("Як до вас звертатися")}</b>
+                <input value={name} maxLength={80} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+              </label>
+            )}
             <b class="onb-q">{t("Стать")}</b>
             <div class="onb-opts two">
               {[

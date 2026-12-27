@@ -71,7 +71,7 @@ export function Client(props: { me: P; onChanged: () => void }) {
 
   if (!specs || onb === null) return <Spinner />;
   if (onb && specs.length)
-    return <Onboarding clientId={me.id} firstName={firstName(me.full_name)} specName={firstName(specs[0].spec.full_name)} onDone={() => setOnb(false)} />;
+    return <Onboarding clientId={me.id} firstName={firstName(me.full_name)} fullName={me.full_name} specName={firstName(specs[0].spec.full_name)} onDone={() => { setOnb(false); props.onChanged(); }} />;
 
   const hasWorkout = specs.some((s) => s.spec.spec_mode !== 'nutri') || plans.some((p) => p.kind === 'workout');
   const hasFood = specs.some((s) => s.spec.spec_mode !== 'trainer') || plans.some((p) => p.kind === 'meal');
