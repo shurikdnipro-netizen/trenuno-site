@@ -5,7 +5,7 @@ import { api, firstName, isIOS, isStandalone, pushState, sb, type Link, type Pla
 import { MealView, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { ClientPackages, ClientPayments } from './Payments';
-import { AddFood, AddWeight, FoodList, WeightPanel } from './Tracking';
+import { AddFood, AddWeight, FoodDiary, WeightPanel } from './Tracking';
 import { Avatar, Empty, go, Icon, PhotoPick, Spinner, useHash } from './ui';
 import { locale, t } from './i18n';
 
@@ -259,14 +259,14 @@ function FoodPage(props: { me: P; plans: Plan[]; specs: Spec[] }) {
         <h1>{t("Харчування")}</h1>
         <PhotoPick class="btn coral" label={t("Фото тарілки")} onPick={setFile} />
       </div>
+      <FoodDiary clientId={props.me.id} asSpecialist={false} plans={props.plans} reload={n} />
+      {props.plans.length > 0 && <h2 class="sec">{t("Меню від фахівця")}</h2>}
       {props.plans.map((p) => (
         <div class="card">
           {props.specs.length > 1 && <p class="muted small">{t("від")} {specName(props.specs, p.link_id)}</p>}
           <MealView plan={p} clientId={props.me.id} editable />
         </div>
       ))}
-      <h2 class="sec">{t("Мої тарілки")}</h2>
-      <FoodList clientId={props.me.id} asSpecialist={false} reload={n} />
       {file && (
         <AddFood
           clientId={props.me.id}
