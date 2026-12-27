@@ -1,7 +1,7 @@
 // Нагадування про оплату. Гроші йдуть напряму фахівцю (картка, рахунок ФОП, банка monobank),
 // застосунок лише нагадує клієнту і показує фахівцю, хто оплатив, а хто ні.
 import { useEffect, useState } from 'preact/hooks';
-import { dayLabel, errText, notify, sb, today, type Payment } from './lib';
+import { dayLabel, errText, notify, sb, today, type Package, type Payment } from './lib';
 import { Empty, Icon, Sheet, Spinner, toast } from './ui';
 import { lang, locale, t } from './i18n';
 import { money } from './i18n-core';
@@ -355,5 +355,148 @@ export function ClientPayments(props: { links: { id: string; name: string }[]; c
         </div>
       ))}
     </div>
+  );
+}
+
+// ===================== Пакет занять =====================
+// Фахівець продає, напр., 12 тренувань; заняття списуються вручну або автоматично,
+// коли клієнт натискає «Завершити тренування».
+
+export const pkgLeft = (p: Package) => Math.max(0, p.total - p.used);
+
+export function PackagePanel(props: { linkId: string }) {
+  const [pkg, setPkg] = useState<Package | null | undefined>(undefined);
+  const [n, setN] = useState(0);
+  const [creating, setCreating] = useState(false);
+  useEffect(() => {
+    sb.from('packages')
+      .select('*')
+      .eq('link_id', props.linkId)
+      .eq('active', true)
+      .maybeSingle()
+      .then(({ data }) => setPkg((data as Package) || null));
+  }, [props.linkId, n]);
+  useEffect(() => {
+    if (n) dispatchEvent(new Event('trenuno-read'));
+  }, [n]);
+
+  async function upd(patch: Partial<Package>) {
+    if (!pkg) return;
+    setPkg({ ...pkg, ...patch });
+    const { error } = await sb.from('packages').update(patch).eq('id', pkg.id);
+    if (error) toast(errText(error));
+    setN(n + 1);
+  }
+
+  if (pkg === undefined) return null;
+  return (
+    <div class="pkg-wrap">
+      {pkg ? (
+        <div class={'card pkg' + (pkgLeft(pkg) <= 1 ? ' low' : '')}>
+          <div class="row between">
+            <b>🎟 {pkg.title || t("Пакет занять")}</b>
+            {pkgLeft(pkg) === 0 && <span class="pay-chip late">{t("Закінчився")}</span>}
+          </div>
+          <div class="pkg-count">
+            {t("Залишилось {left} з {total}", { left: pkgLeft(pkg), total: pkg.total })}
+          </div>
+          <div class="pkg-bar">
+            <i style={{ width: `${Math.min(100, (pkg.used / pkg.total) * 100)}%` }} />
+          </div>
+          <div class="row">
+            <button class="btn small" disabled={pkg.used >= pkg.total} onClick={() => upd({ used: pkg.used + 1 })}>
+              − {t("Списати заняття")}
+            </button>
+            <button class="btn ghost small" disabled={pkg.used <= 0} onClick={() => upd({ used: pkg.used - 1 })}>
+              {t("Повернути")}
+            </button>
+          </div>
+          <label class="consent">
+            <input type="checkbox" checked={pkg.auto_deduct} onChange={(e) => upd({ auto_deduct: (e.target as HTMLInputElement).checked })} />
+            <span>{t("Списувати автоматично, коли клієнт завершує тренування")}</span>
+          </label>
+          <button class="link small" onClick={() => setCreating(true)}>
+            + {t("Новий пакет")}
+          </button>
+        </div>
+      ) : (
+        <button class="btn ghost wide" onClick={() => setCreating(true)}>
+          🎟 {t("Пакет занять")}
+        </button>
+      )}
+      {creating && (
+        <PackageSheet
+          linkId={props.linkId}
+          last={pkg || undefined}
+          onClose={() => setCreating(false)}
+          onSaved={() => {
+            setCreating(false);
+            setN(n + 1);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function PackageSheet(props: { linkId: string; last?: Package; onClose: () => void; onSaved: () => void }) {
+  const [title, setTitle] = useState(props.last?.title || '');
+  const [total, setTotal] = useState(props.last ? String(props.last.total) : '12');
+  const [auto, setAuto] = useState(props.last ? props.last.auto_deduct : true);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const n = parseInt(total);
+    if (!(n >= 1 && n <= 500)) return toast(t("Вкажіть кількість занять."));
+    setBusy(true);
+    const { error } = await sb.from('packages').insert({ link_id: props.linkId, title: title.trim(), total: n, auto_deduct: auto });
+    setBusy(false);
+    if (error) return toast(errText(error));
+    toast(t("Пакет створено"));
+    props.onSaved();
+  }
+  return (
+    <Sheet title={t("Новий пакет занять")} onClose={props.onClose}>
+      <div class="form">
+        {props.last && <p class="muted small">{t("Поточний пакет закриється, залишок у ньому не перенесеться.")}</p>}
+        <label>
+          {t("Кількість занять")}
+          <input inputMode="numeric" value={total} onInput={(e) => setTotal((e.target as HTMLInputElement).value)} />
+        </label>
+        <label>
+          {t("Назва (необов'язково)")}
+          <input placeholder={t("Напр.: 12 персональних тренувань")} maxLength={80} value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} />
+        </label>
+        <label class="consent">
+          <input type="checkbox" checked={auto} onChange={(e) => setAuto((e.target as HTMLInputElement).checked)} />
+          <span>{t("Списувати автоматично, коли клієнт завершує тренування")}</span>
+        </label>
+        <button class="btn" disabled={busy} onClick={save}>
+          {busy ? t("Зберігаємо…") : t("Зберегти")}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// Клієнт: скільки занять лишилось.
+export function ClientPackages(props: { linkIds: string[] }) {
+  const [items, setItems] = useState<Package[]>([]);
+  useEffect(() => {
+    if (!props.linkIds.length) return;
+    sb.from('packages')
+      .select('*')
+      .in('link_id', props.linkIds)
+      .eq('active', true)
+      .then(({ data }) => setItems((data || []) as Package[]));
+  }, [props.linkIds.join(',')]);
+  return (
+    <>
+      {items.map((p) => (
+        <div class={'card pkg mini' + (pkgLeft(p) <= 1 ? ' low' : '')}>
+          <b>🎟 {t("Залишилось {left} з {total} занять", { left: pkgLeft(p), total: p.total })}</b>
+          {p.title && <span class="muted small"> · {p.title}</span>}
+        </div>
+      ))}
+    </>
   );
 }

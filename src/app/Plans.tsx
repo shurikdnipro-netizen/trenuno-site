@@ -1,6 +1,6 @@
 // Програми тренувань і меню: редактор фахівця (з імпортом з Word) і перегляд для клієнта з відмітками.
 import { useEffect, useState } from 'preact/hooks';
-import { errText, notify, sb, today, type Check, type Exercise, type MealData, type Plan, type WorkoutData } from './lib';
+import { errText, notify, sb, today, type Check, type Exercise, type MealData, type Plan, type SetLog, type WorkoutData } from './lib';
 import { DEMO_MEAL, DEMO_WORKOUT, fileToText, parseDiet, parseWorkout } from './parsers';
 import { Icon, Sheet, toast } from './ui';
 import { locale, t } from './i18n';
@@ -282,6 +282,115 @@ export function nextDayIndex(plan: Plan, checks: Check[]): number {
   return ((Number(done[0].item_key.slice(1).split(':')[0]) || 0) + 1) % n;
 }
 
+// ===================== Вага й повтори в підходах =====================
+
+export const exKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 120);
+
+function useSetLogs(clientId: string, names: string[]) {
+  const [logs, setLogs] = useState<SetLog[] | null>(null);
+  const keyList = [...new Set(names.map(exKey).filter(Boolean))];
+  useEffect(() => {
+    if (!keyList.length) return setLogs([]);
+    sb.from('set_logs')
+      .select('*')
+      .eq('client_id', clientId)
+      .in('exercise', keyList)
+      .gte('day', new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10))
+      .order('day', { ascending: false })
+      .limit(1000)
+      .then(({ data }) => setLogs((data || []) as SetLog[]));
+  }, [clientId, keyList.join('|')]);
+  return [logs, setLogs] as const;
+}
+
+const num = (v: number | null | undefined) => (v == null ? '' : String(Number(v)));
+const setText = (l: SetLog) => (l.kg != null ? `${num(l.kg)}${l.reps != null ? '×' + l.reps : ' ' + t("кг")}` : l.reps != null ? t("{n} повт.", { n: l.reps }) : '');
+
+// Останнє заняття з цією вправою: до сьогодні (для клієнта) або разом із сьогодні (для фахівця).
+function lastSession(logs: SetLog[], ex: string, beforeToday: boolean) {
+  const k = exKey(ex);
+  const mine = logs.filter((l) => l.exercise === k && (!beforeToday || l.day < today()) && (l.kg != null || l.reps != null));
+  if (!mine.length) return null;
+  const day = mine[0].day;
+  return { day, sets: mine.filter((l) => l.day === day).sort((a, b) => a.set_no - b.set_no) };
+}
+
+function LastLine(props: { logs: SetLog[]; ex: string; beforeToday: boolean }) {
+  const s = lastSession(props.logs, props.ex, props.beforeToday);
+  if (!s) return null;
+  const d = s.day === today() ? t("сьогодні") : new Date(s.day + 'T12:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+  return (
+    <div class="ex-last">
+      {props.beforeToday ? t("Минулого разу") : t("Останнє")} ({d}): <b>{s.sets.map(setText).filter(Boolean).join(' · ')}</b>
+    </div>
+  );
+}
+
+function SetRows(props: { x: Exercise; clientId: string; planId: string; logs: SetLog[]; setLogs: (l: SetLog[]) => void }) {
+  const { x } = props;
+  const k = exKey(x.name);
+  const d = today();
+  const mine = props.logs.filter((l) => l.exercise === k && l.day === d);
+  const prev = lastSession(props.logs, x.name, true);
+  const planned = Math.min(10, Math.max(parseInt(x.sets) || 3, ...mine.map((l) => l.set_no), prev?.sets.length || 0));
+  const [extra, setExtra] = useState(0);
+  const n = Math.min(10, planned + extra);
+  const planReps = (x.reps.match(/\d+/) || [''])[0];
+
+  async function save(setNo: number, field: 'kg' | 'reps', raw: string) {
+    const cur = mine.find((l) => l.set_no === setNo);
+    const v = raw.trim() === '' ? null : Number(raw.replace(',', '.'));
+    if (v != null && !(v >= 0 && v < 1000)) return toast(t("Перевірте число"));
+    const next = { kg: cur?.kg ?? null, reps: cur?.reps ?? null, [field]: field === 'reps' && v != null ? Math.round(v) : v };
+    if (cur && num(cur[field]) === num(next[field])) return;
+    if (!cur && v == null) return;
+    if (next.kg == null && next.reps == null && cur) {
+      props.setLogs(props.logs.filter((l) => l !== cur));
+      await sb.from('set_logs').delete().eq('id', cur.id);
+      return;
+    }
+    const row = { client_id: props.clientId, plan_id: props.planId, day: d, exercise: k, set_no: setNo, ...next };
+    const { data, error } = await sb.from('set_logs').upsert(row, { onConflict: 'client_id,day,exercise,set_no' }).select().single();
+    if (error) return toast(errText(error));
+    props.setLogs([data as SetLog, ...props.logs.filter((l) => !(l.exercise === k && l.day === d && l.set_no === setNo))]);
+  }
+
+  return (
+    <div class="sets">
+      {Array.from({ length: n }, (_, i) => {
+        const no = i + 1;
+        const cur = mine.find((l) => l.set_no === no);
+        const p = prev?.sets.find((l) => l.set_no === no);
+        return (
+          <div class="set-row">
+            <span class="set-no">{no}</span>
+            <input
+              inputMode="decimal"
+              aria-label={t("Вага, кг (підхід {n})", { n: no })}
+              placeholder={num(p?.kg) || x.kg || t("кг")}
+              defaultValue={num(cur?.kg)}
+              onBlur={(e) => save(no, 'kg', (e.target as HTMLInputElement).value)}
+            />
+            <span class="muted">{t("кг")} ×</span>
+            <input
+              inputMode="numeric"
+              aria-label={t("Повтори (підхід {n})", { n: no })}
+              placeholder={num(p?.reps) || planReps || t("повт.")}
+              defaultValue={num(cur?.reps)}
+              onBlur={(e) => save(no, 'reps', (e.target as HTMLInputElement).value)}
+            />
+          </div>
+        );
+      })}
+      {n < 10 && (
+        <button class="link small" onClick={() => setExtra(extra + 1)}>
+          + {t("ще підхід")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function WorkoutView(props: { plan: Plan; clientId: string; editable: boolean }) {
   const { plan } = props;
   const data = plan.data as WorkoutData;
@@ -292,6 +401,8 @@ export function WorkoutView(props: { plan: Plan; clientId: string; editable: boo
   const d = data.days[cur] || data.days[0];
   const isDone = (k: string) => checks.some((c) => c.day === day && c.item_key === k);
   const dayDone = isDone(`d${cur}:done`);
+  const [logs, setLogs] = useSetLogs(props.clientId, data.days.flatMap((x) => x.items.map((e) => e.name)));
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   async function finish() {
     if (dayDone) return;
@@ -349,6 +460,16 @@ export function WorkoutView(props: { plan: Plan; clientId: string; editable: boo
                   {x.rest && <span>{t("відпочинок")} {Number(x.rest) >= 60 && Number(x.rest) % 60 === 0 ? t("{n} хв", { n: Number(x.rest) / 60 }) : t("{n} с", { n: x.rest })}</span>}
                 </div>
                 {x.note && <Linkify class="ex-note-view" text={x.note} />}
+                {logs && x.name.trim() && <LastLine logs={logs} ex={x.name} beforeToday={props.editable} />}
+                {props.editable && logs && x.name.trim() && (
+                  open[k] || logs.some((l) => l.exercise === exKey(x.name) && l.day === day) ? (
+                    <SetRows x={x} clientId={props.clientId} planId={plan.id} logs={logs} setLogs={setLogs} />
+                  ) : (
+                    <button class="link small" onClick={() => setOpen({ ...open, [k]: true })}>
+                      ✎ {t("Записати вагу й повтори")}
+                    </button>
+                  )
+                )}
               </div>
             </div>
           );
