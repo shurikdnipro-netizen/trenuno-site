@@ -194,6 +194,7 @@ const P: Record<string, string> = {
   user: 'M20 21v-1a6 6 0 0 0-6-6h-4a6 6 0 0 0-6 6v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   x: 'M6 6l12 12M18 6L6 18',
   back: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   send: 'M4 12l16-8-6 16-3-7z',
   plus: 'M12 5v14M5 12h14',

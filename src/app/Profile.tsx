@@ -6,6 +6,7 @@ import { Icon, LangSwitch, PhotoPick, privacyUrl, Sheet, termsUrl, toast } from 
 import { lang, t } from './i18n';
 import { native } from './platform';
 import { DeleteAccount, sendSupport } from './Safety';
+import { ClientAbout } from './About';
 
 export function Profile(props: { me: P; onChanged: () => void }) {
   const { me } = props;
@@ -84,6 +85,8 @@ export function Profile(props: { me: P; onChanged: () => void }) {
           </div>
         </div>
       )}
+
+      {me.role === 'client' && <ClientAbout me={me} />}
 
       <OtherDevice />
 

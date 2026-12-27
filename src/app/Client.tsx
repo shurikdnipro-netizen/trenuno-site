@@ -5,6 +5,7 @@ import { api, firstName, isIOS, isStandalone, pushState, sb, type Link, type Pla
 import { MealView, WorkoutView } from './Plans';
 import { InstallHint, Profile } from './Profile';
 import { ClientPackages, ClientPayments } from './Payments';
+import { ClientOverview } from './Overview';
 import { AddFood, AddWeight, FoodDiary, WeightPanel } from './Tracking';
 import { Avatar, Empty, go, Icon, PhotoPick, Spinner, useHash } from './ui';
 import { locale, t } from './i18n';
@@ -120,6 +121,7 @@ function Today(props: { me: P; specs: Spec[]; plans: Plan[]; hasWorkout: boolean
   const { me } = props;
   const [food, setFood] = useState<File | 'pick' | null>(null);
   const [weight, setWeight] = useState(false);
+  const [ovKey, setOvKey] = useState(0);
   const [lastMsg, setLastMsg] = useState<{ body: string; who: string; link: string } | null>(null);
   const workout = props.plans.find((p) => p.kind === 'workout');
   const meal = props.plans.find((p) => p.kind === 'meal');
@@ -170,6 +172,8 @@ function Today(props: { me: P; specs: Spec[]; plans: Plan[]; hasWorkout: boolean
       </div>
       {props.hasFood && <p class="muted small q-hint">{t("📷 — сфотографуйте тарілку, фахівець побачить і прокоментує.")}</p>}
 
+      <ClientOverview key={ovKey} clientId={me.id} plans={props.plans.filter((p) => p.kind === 'meal')} hasWorkout={props.hasWorkout} hasFood={props.hasFood} />
+
       {lastMsg && (
         <a class="card msg-preview" href={`#chat/${lastMsg.link}`}>
           <b class="teal-t">{lastMsg.who}</b>
@@ -184,8 +188,8 @@ function Today(props: { me: P; specs: Spec[]; plans: Plan[]; hasWorkout: boolean
       )}
       {!workout && !meal && <Empty icon="⏳">{t("Фахівець ще готує вашу програму. Як тільки вона буде, ви отримаєте сповіщення.")}</Empty>}
 
-      {food && food !== 'pick' && <AddFood clientId={me.id} file={food} onClose={() => setFood(null)} onSaved={() => setFood(null)} />}
-      {weight && <AddWeight clientId={me.id} onClose={() => setWeight(false)} onSaved={() => setWeight(false)} />}
+      {food && food !== 'pick' && <AddFood clientId={me.id} file={food} onClose={() => setFood(null)} onSaved={() => { setFood(null); setOvKey(ovKey + 1); }} />}
+      {weight && <AddWeight clientId={me.id} onClose={() => setWeight(false)} onSaved={() => { setWeight(false); setOvKey(ovKey + 1); }} />}
     </div>
   );
 }
