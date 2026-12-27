@@ -334,3 +334,10 @@ label { display: grid; gap: 5px; font-weight: 500; font-size: 15px; }
 .info-card { display: grid; gap: 6px; margin-bottom: 12px; }
 .info-card p { margin: 0; }
 .pre { white-space: pre-wrap; }
+
+/* Сповіщення: про що повідомляти; «Що нового» */
+.notify-kinds { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.news-row { padding: 10px 14px; }
+.news-row .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--coral); flex: none; }
+.news { margin-bottom: 14px; }
+.news ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
