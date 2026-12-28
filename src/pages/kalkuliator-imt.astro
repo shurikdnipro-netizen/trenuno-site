@@ -1,0 +1,71 @@
+---
+import Base from '../layouts/Base.astro';
+import Cta from '../components/Cta.astro';
+---
+<Base title="Калькулятор ІМТ: індекс маси тіла і нормальна вага за зростом" description="Безкоштовний калькулятор індексу маси тіла (ІМТ) українською. Дізнайтеся свій ІМТ, діапазон нормальної ваги для вашого зросту і співвідношення талії до зросту.">
+  <article class="wrap narrow">
+    <h1>Калькулятор ІМТ: індекс маси тіла</h1>
+    <p class="lead">Введіть зріст і вагу, і калькулятор покаже ваш індекс маси тіла, діапазон нормальної ваги для вашого зросту, а якщо вкажете талію, то й співвідношення талії до зросту.</p>
+
+    <form id="calc" class="card">
+      <div class="grid">
+        <div><label for="h">Зріст, см</label><input id="h" type="number" inputmode="numeric" min="120" max="230" value="168" required /></div>
+        <div><label for="w">Вага, кг</label><input id="w" type="number" inputmode="decimal" min="30" max="300" step="0.1" value="68" required /></div>
+        <div><label for="waist">Талія, см (необов'язково)</label><input id="waist" type="number" inputmode="decimal" min="40" max="200" step="0.5" /></div>
+      </div>
+      <p style="margin-bottom:0"><button class="btn" type="submit">Порахувати</button></p>
+    </form>
+
+    <div id="res" class="card" hidden style="margin-top:18px">
+      <p style="margin-top:0" class="muted">Ваш ІМТ</p>
+      <p style="font-size:40px;font-weight:700;margin:0;color:var(--acc)"><span id="bmi"></span></p>
+      <p style="margin:6px 0 0"><strong id="cat"></strong></p>
+      <p style="margin-bottom:0">Нормальна вага для зросту <span id="hh"></span> см: <strong id="range"></strong> кг.</p>
+      <p id="whr" style="margin-bottom:0" hidden></p>
+    </div>
+
+    <Cta audience="client" />
+
+    <h2>Як рахується ІМТ</h2>
+    <p>Індекс маси тіла — це вага в кілограмах, поділена на квадрат зросту в метрах. Наприклад, 68 кг при зрості 1,68 м: 68 ÷ (1,68 × 1,68) ≈ 24,1.</p>
+    <table>
+      <thead><tr><th>ІМТ</th><th>Що означає (класифікація ВООЗ для дорослих)</th></tr></thead>
+      <tbody>
+        <tr><td>менше 18,5</td><td>Недостатня вага</td></tr>
+        <tr><td>18,5–24,9</td><td>Нормальна вага</td></tr>
+        <tr><td>25–29,9</td><td>Надлишкова вага</td></tr>
+        <tr><td>30 і більше</td><td>Ожиріння</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Чому ІМТ — не вирок</h2>
+    <p>ІМТ не розрізняє жир і м'язи. Людина, яка багато років тренується з вагами, може мати ІМТ 27 і низький відсоток жиру. А людина з «нормальним» ІМТ може мати мало м'язів і багато жиру на животі. Тому ІМТ добре підходить для швидкої оцінки, але не для висновків про конкретну людину.</p>
+    <p>Точніше картину показують обхват талії і <a href="/kalkuliator-vidsotka-zhyru/">відсоток жиру в тілі</a>. Просте правило: обхват талії бажано тримати меншим за половину зросту. Співвідношення талії до зросту 0,5 і вище — привід звернути увагу на харчування і рух.</p>
+    <p>ІМТ не підходить для дітей і підлітків (для них є окремі таблиці за віком), вагітних, а також літніх людей і спортсменів, у яких він часто вводить в оману.</p>
+
+    <h2>Що робити з результатом</h2>
+    <p>Якщо ІМТ вище норми, почніть з <a href="/kalkuliator-kalorii/">розрахунку калорій</a>: помірний дефіцит 10–20% дає стійке схуднення без зривів. Якщо нижче норми, варто поговорити з лікарем і поступово додавати калорії й силові тренування.</p>
+    <p class="muted">Калькулятор має інформаційний характер і не замінює консультацію лікаря.</p>
+  </article>
+
+  <script>
+    const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const f1 = (n: number) => n.toLocaleString('uk-UA', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+    $('calc').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const h = +$('h').value / 100, w = +$('w').value, waist = +$('waist').value;
+      const bmi = w / (h * h);
+      const cat = bmi < 18.5 ? 'Недостатня вага' : bmi < 25 ? 'Нормальна вага' : bmi < 30 ? 'Надлишкова вага' : 'Ожиріння';
+      $('bmi').textContent = f1(bmi); $('cat').textContent = cat;
+      $('hh').textContent = String(Math.round(h * 100));
+      $('range').textContent = `${Math.round(18.5 * h * h)}–${Math.round(24.9 * h * h)}`;
+      const whr = $('whr');
+      if (waist) {
+        const r = waist / (h * 100);
+        whr.textContent = `Талія до зросту: ${r.toFixed(2).replace('.', ',')}. ` + (r < 0.5 ? 'Це в межах рекомендованого (менше 0,5).' : 'Це вище рекомендованих 0,5: варто зменшити жир на животі.');
+        whr.hidden = false;
+      } else whr.hidden = true;
+      const res = $('res'); res.hidden = false; res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  </script>
+</Base>

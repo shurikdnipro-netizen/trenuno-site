@@ -1,0 +1,89 @@
+---
+import Base from '../layouts/Base.astro';
+import Cta from '../components/Cta.astro';
+---
+<Base title="Калькулятор відсотка жиру в тілі за замірами (метод ВМС США)" description="Безкоштовний калькулятор відсотка жиру українською: порахуйте % жиру за обхватом шиї, талії й стегон, масу жиру і м'язів. Норми для жінок і чоловіків.">
+  <article class="wrap narrow">
+    <h1>Калькулятор відсотка жиру в тілі</h1>
+    <p class="lead">Знадобиться сантиметрова стрічка. За обхватом шиї, талії (і стегон для жінок) калькулятор оцінить відсоток жиру, масу жиру і «суху» масу тіла.</p>
+
+    <form id="calc" class="card">
+      <div class="grid">
+        <div><label for="sex">Стать</label>
+          <select id="sex"><option value="f">Жінка</option><option value="m">Чоловік</option></select></div>
+        <div><label for="h">Зріст, см</label><input id="h" type="number" inputmode="numeric" min="120" max="230" value="165" required /></div>
+        <div><label for="w">Вага, кг</label><input id="w" type="number" inputmode="decimal" min="30" max="300" step="0.1" value="65" required /></div>
+        <div><label for="neck">Шия, см</label><input id="neck" type="number" inputmode="decimal" min="20" max="70" step="0.5" value="33" required /></div>
+        <div><label for="waist">Талія, см</label><input id="waist" type="number" inputmode="decimal" min="40" max="200" step="0.5" value="74" required /></div>
+        <div id="hipbox"><label for="hip">Стегна (сідниці), см</label><input id="hip" type="number" inputmode="decimal" min="50" max="200" step="0.5" value="98" /></div>
+      </div>
+      <p style="margin-bottom:0"><button class="btn" type="submit">Порахувати</button></p>
+    </form>
+
+    <div id="res" class="card" hidden style="margin-top:18px">
+      <p style="margin-top:0" class="muted">Відсоток жиру</p>
+      <p style="font-size:40px;font-weight:700;margin:0;color:var(--acc)"><span id="bf"></span>%</p>
+      <p style="margin:6px 0 0"><strong id="cat"></strong></p>
+      <p style="margin-bottom:0">Жир: <strong id="fm"></strong> кг · Суха маса (м'язи, кістки, вода): <strong id="lm"></strong> кг</p>
+      <p id="err" style="margin-bottom:0;color:var(--hot)" hidden>Перевірте заміри: талія (і стегна) мають бути більшими за шию.</p>
+    </div>
+
+    <Cta audience="client" />
+
+    <h2>Як правильно виміряти</h2>
+    <ul>
+      <li><strong>Шия:</strong> трохи нижче кадика, стрічка злегка нахилена вниз до передньої частини.</li>
+      <li><strong>Талія:</strong> жінкам у найвужчому місці, чоловікам на рівні пупка. На видиху, не втягуючи живіт.</li>
+      <li><strong>Стегна (для жінок):</strong> у найширшому місці сідниць.</li>
+    </ul>
+    <p>Міряйте вранці, натщесерце, стрічкою без натягу. Щоб бачити динаміку, повторюйте заміри раз на 2–4 тижні в однакових умовах.</p>
+
+    <h2>Як рахує калькулятор</h2>
+    <p>Використано формулу ВМС США (US Navy), яку розробили для швидкої оцінки складу тіла без спеціального обладнання. Вона враховує зріст і обхвати, а похибка в середньому становить кілька відсоткових пунктів. Точніше склад тіла показують DEXA-сканування чи каліпер у руках досвідченого фахівця, але для відстеження прогресу вдома цього методу достатньо.</p>
+
+    <h2>Норми відсотка жиру</h2>
+    <table>
+      <thead><tr><th>Категорія</th><th>Жінки</th><th>Чоловіки</th></tr></thead>
+      <tbody>
+        <tr><td>Необхідний мінімум</td><td>10–13%</td><td>2–5%</td></tr>
+        <tr><td>Спортсмени</td><td>14–20%</td><td>6–13%</td></tr>
+        <tr><td>Хороша форма</td><td>21–24%</td><td>14–17%</td></tr>
+        <tr><td>Середній рівень</td><td>25–31%</td><td>18–24%</td></tr>
+        <tr><td>Надлишок жиру</td><td>32% і більше</td><td>25% і більше</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="font-size:15px">Категорії за класифікацією American Council on Exercise (ACE).</p>
+    <p>Жінкам природно мати більше жиру, ніж чоловікам: він потрібен для гормонів і менструального циклу. Опускатися до «спортивних» цифр без потреби не варто.</p>
+
+    <h2>Навіщо знати відсоток жиру</h2>
+    <p>Ваги показують лише загальну цифру. Під час тренувань вага може стояти, а талія зменшуватися: жир іде, м'язи ростуть. Відсоток жиру й заміри це показують, тому тренери й нутриціологи дивляться на них разом з вагою. Порівняйте також з <a href="/kalkuliator-imt/">ІМТ</a>, а норму харчування для своєї мети порахуйте в <a href="/kalkuliator-kalorii/">калькуляторі калорій</a>.</p>
+    <p class="muted">Калькулятор має інформаційний характер і не замінює консультацію лікаря.</p>
+  </article>
+
+  <script>
+    const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const f1 = (n: number) => n.toLocaleString('uk-UA', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+    const sync = () => { ($('hipbox') as HTMLElement).hidden = $('sex').value === 'm'; };
+    $('sex').addEventListener('change', sync); sync();
+    $('calc').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const m = $('sex').value === 'm';
+      const h = +$('h').value, w = +$('w').value, neck = +$('neck').value, waist = +$('waist').value, hip = +$('hip').value;
+      const d = m ? waist - neck : waist + hip - neck;
+      const res = $('res'); res.hidden = false;
+      const err = $('err');
+      if (d <= 0 || (!m && !hip)) { err.hidden = false; return; }
+      err.hidden = true;
+      let bf = m
+        ? 495 / (1.0324 - 0.19077 * Math.log10(d) + 0.15456 * Math.log10(h)) - 450
+        : 495 / (1.29579 - 0.35004 * Math.log10(d) + 0.221 * Math.log10(h)) - 450;
+      bf = Math.max(2, Math.min(60, bf));
+      const cats = m ? [[6, 'Необхідний мінімум'], [14, 'Спортсмени'], [18, 'Хороша форма'], [25, 'Середній рівень'], [99, 'Надлишок жиру']]
+                     : [[14, 'Необхідний мінімум'], [21, 'Спортсмени'], [25, 'Хороша форма'], [32, 'Середній рівень'], [99, 'Надлишок жиру']];
+      $('bf').textContent = f1(bf);
+      $('cat').textContent = String(cats.find(([lim]) => bf < (lim as number))![1]);
+      $('fm').textContent = f1(w * bf / 100); $('lm').textContent = f1(w * (1 - bf / 100));
+      res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  </script>
+</Base>

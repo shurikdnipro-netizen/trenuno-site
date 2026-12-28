@@ -1,0 +1,64 @@
+---
+import Base from '../layouts/Base.astro';
+import Cta from '../components/Cta.astro';
+---
+<Base title="Калькулятор 1ПМ: розовий максимум і робочі ваги для тренувань" description="Безкоштовний калькулятор розового максимуму (1ПМ, 1RM) українською для жиму лежачи, присідань і станової тяги. Таблиця робочих ваг у відсотках від максимуму.">
+  <article class="wrap narrow">
+    <h1>Калькулятор 1ПМ: розовий максимум</h1>
+    <p class="lead">Вкажіть вагу і скільки разів ви її підняли, і калькулятор оцінить ваш розовий максимум (1ПМ) та покаже робочі ваги для різної кількості повторень. Без ризикованих спроб на максимум.</p>
+
+    <form id="calc" class="card">
+      <div class="grid">
+        <div><label for="w">Вага на штанзі, кг</label><input id="w" type="number" inputmode="decimal" min="1" max="500" step="0.5" value="50" required /></div>
+        <div><label for="r">Повторень</label><input id="r" type="number" inputmode="numeric" min="1" max="12" value="8" required /></div>
+      </div>
+      <p style="margin-bottom:0"><button class="btn" type="submit">Порахувати</button></p>
+    </form>
+
+    <div id="res" class="card" hidden style="margin-top:18px">
+      <p style="margin-top:0" class="muted">Ваш орієнтовний розовий максимум</p>
+      <p style="font-size:40px;font-weight:700;margin:0;color:var(--acc)"><span id="max"></span> кг</p>
+      <table style="margin-bottom:0">
+        <thead><tr><th>% від 1ПМ</th><th>Вага, кг</th><th>Приблизно повторень</th></tr></thead>
+        <tbody id="tbl"></tbody>
+      </table>
+    </div>
+
+    <Cta audience="client" />
+
+    <h2>Що таке 1ПМ і навіщо він потрібен</h2>
+    <p>1ПМ (повторний максимум, англ. 1RM) — найбільша вага, яку ви можете підняти в певній вправі один раз з правильною технікою. Від нього рахують робочі ваги: наприклад, для набору м'язів зазвичай працюють з 65–80% від максимуму на 6–12 повторень, для сили — з 80–90% на 3–6.</p>
+    <p>Перевіряти максимум «наживо» без страхувальника і досвіду ризиковано. Набагато безпечніше оцінити його за підходом на кілька повторень, як це робить калькулятор.</p>
+
+    <h2>Як рахує калькулятор</h2>
+    <p>Беремо середнє двох поширених формул:</p>
+    <ul>
+      <li><strong>Еплі:</strong> 1ПМ = вага × (1 + повторення ÷ 30)</li>
+      <li><strong>Бжицкі:</strong> 1ПМ = вага × 36 ÷ (37 − повторення)</li>
+    </ul>
+    <p>Формули найточніші при 2–10 повтореннях, виконаних майже до відмови. Якщо ви могли зробити ще 3–4 повтори, реальний максимум буде вищим. Для різних вправ і людей результат може відрізнятися на 5–10%, тому сприймайте його як орієнтир.</p>
+
+    <h2>Поради з безпеки</h2>
+    <ul>
+      <li>Робіть розминку і кілька легших підходів перед робочою вагою.</li>
+      <li>Жим лежачи і присідання з великою вагою — тільки зі страхувальником або в рамі з обмежувачами.</li>
+      <li>Техніка важливіша за цифру: якщо техніка «пливе», вага завелика.</li>
+    </ul>
+    <p>Тренерам: зручно записувати 1ПМ клієнтів і будувати програму у відсотках, щоб прогрес було видно щотижня. Про структуру програм читайте в статті <a href="/statti/shablon-prohramy-trenuvan/">шаблон програми тренувань</a>.</p>
+  </article>
+
+  <script>
+    const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const r05 = (n: number) => (Math.round(n * 2) / 2).toLocaleString('uk-UA');
+    const reps: Record<number, string> = { 100: '1', 95: '2', 90: '3–4', 85: '5–6', 80: '7–8', 75: '9–10', 70: '11–12', 65: '13–15', 60: '16–20' };
+    $('calc').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const w = +$('w').value, r = Math.min(12, Math.max(1, +$('r').value));
+      const max = r === 1 ? w : (w * (1 + r / 30) + w * 36 / (37 - r)) / 2;
+      $('max').textContent = r05(max);
+      $('tbl').innerHTML = Object.keys(reps).map(Number).sort((a, b) => b - a)
+        .map((p) => `<tr><td>${p}%</td><td>${r05(max * p / 100)}</td><td>${reps[p]}</td></tr>`).join('');
+      const res = $('res'); res.hidden = false; res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  </script>
+</Base>

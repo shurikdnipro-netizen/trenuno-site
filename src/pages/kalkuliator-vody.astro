@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import Cta from '../components/Cta.astro';
+---
+<Base title="Скільки води пити на день: калькулятор норми води" description="Безкоштовний калькулятор норми води українською: скільки води пити на день з урахуванням ваги, тренувань, спеки, вагітності й годування груддю.">
+  <article class="wrap narrow">
+    <h1>Скільки води пити на день: калькулятор</h1>
+    <p class="lead">Вкажіть вагу, тренування й умови, і калькулятор покаже орієнтовну норму рідини на день у літрах і склянках.</p>
+
+    <form id="calc" class="card">
+      <div class="grid">
+        <div><label for="sex">Стать</label>
+          <select id="sex"><option value="f">Жінка</option><option value="m">Чоловік</option></select></div>
+        <div><label for="w">Вага, кг</label><input id="w" type="number" inputmode="decimal" min="30" max="250" step="0.1" value="65" required /></div>
+        <div><label for="tr">Тренування сьогодні, хв</label><input id="tr" type="number" inputmode="numeric" min="0" max="300" step="5" value="0" /></div>
+        <div><label for="heat">Погода</label>
+          <select id="heat"><option value="0">Звичайна</option><option value="0.5">Спека (понад 27 °C)</option></select></div>
+        <div id="pbox"><label for="preg">Особливий стан</label>
+          <select id="preg"><option value="0">Ні</option><option value="0.3">Вагітність</option><option value="0.7">Годування груддю</option></select></div>
+      </div>
+      <p style="margin-bottom:0"><button class="btn" type="submit">Порахувати</button></p>
+    </form>
+
+    <div id="res" class="card" hidden style="margin-top:18px">
+      <p style="margin-top:0" class="muted">Орієнтовна норма рідини на день</p>
+      <p style="font-size:40px;font-weight:700;margin:0;color:var(--acc)"><span id="l"></span> л</p>
+      <p style="margin-bottom:0">Це приблизно <strong id="cups"></strong> склянок по 250 мл. Частину (близько 20%) ви отримуєте з їжі: супів, овочів, фруктів.</p>
+    </div>
+
+    <Cta audience="client" />
+
+    <h2>Як рахує калькулятор</h2>
+    <ul>
+      <li><strong>База:</strong> 30 мл на кожен кілограм ваги, але не менше 2,0 л для жінок і 2,5 л для чоловіків. Ці мінімуми — рекомендації Європейського агентства з безпеки харчових продуктів (EFSA) щодо загального споживання води з напоїв і їжі.</li>
+      <li><strong>Тренування:</strong> +0,5 л на кожні 30 хвилин активного навантаження. Якщо сильно пітнієте, може знадобитися більше.</li>
+      <li><strong>Спека:</strong> +0,5 л.</li>
+      <li><strong>Вагітність:</strong> +0,3 л, <strong>годування груддю:</strong> +0,7 л (за рекомендаціями EFSA).</li>
+    </ul>
+
+    <h2>Як зрозуміти, що води достатньо</h2>
+    <p>Найпростіший орієнтир — колір сечі: світло-солом'яний означає, що все гаразд, темний — що варто пити більше. Спрага, головний біль, втома і запори теж можуть бути ознаками того, що рідини мало.</p>
+    <p>Пити «через силу» не потрібно. Надлишок води теж шкідливий, а в рідкісних випадках небезпечний. Краще пити рівномірно протягом дня: склянку після пробудження, до кожного прийому їжі й під час тренування.</p>
+
+    <h2>Що зараховується у воду</h2>
+    <p>Чай, кава в помірній кількості, молоко, супи, овочі й фрукти теж дають рідину. Солодкі напої та соки краще обмежити: вони додають багато калорій. Якщо стежите за харчуванням, порахуйте свою норму в <a href="/kalkuliator-kalorii/">калькуляторі калорій</a>.</p>
+    <p class="muted">При захворюваннях серця чи нирок норму рідини визначає лікар.</p>
+  </article>
+
+  <script>
+    const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const sync = () => { ($('pbox') as HTMLElement).hidden = $('sex').value === 'm'; if ($('sex').value === 'm') $('preg').value = '0'; };
+    $('sex').addEventListener('change', sync); sync();
+    $('calc').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const m = $('sex').value === 'm', w = +$('w').value, tr = +$('tr').value || 0;
+      let l = Math.max(w * 0.03, m ? 2.5 : 2.0) + (tr / 30) * 0.5 + +$('heat').value + (m ? 0 : +$('preg').value);
+      $('l').textContent = l.toFixed(1).replace('.', ',');
+      $('cups').textContent = String(Math.round(l / 0.25));
+      const res = $('res'); res.hidden = false; res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  </script>
+</Base>
