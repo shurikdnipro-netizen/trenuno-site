@@ -16,6 +16,7 @@ export const ALTERNATES: Partial<Record<Lang, string>>[] = [
   { uk: '/statti/anketa-kliienta-dlia-trenera/', ru: '/ru/stati/anketa-klienta-dlya-trenera/', en: '/en/blog/client-intake-questionnaire/' },
   { uk: '/statti/shablon-prohramy-trenuvan/', en: '/en/blog/workout-program-template/' },
   { uk: '/statti/kaloriinist-ukrainskykh-strav/', ru: '/ru/stati/kalorijnost-ukrainskih-blyud/' },
+  { uk: '/statti/yak-obraty-onlain-trenera/', ru: '/ru/stati/kak-vybrat-onlajn-trenera/' },
 ];
 const norm = (p: string) => p.replace(/\/*$/, '/');
 export function alternatesFor(path: string): Partial<Record<Lang, string>> {
