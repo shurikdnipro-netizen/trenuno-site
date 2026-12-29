@@ -1,0 +1,87 @@
+---
+import Article from '../../../layouts/Article.astro';
+export const meta = {
+  title: 'Weekly check-in template for online coaches: questions, metrics and how to reply',
+  description: 'A ready-to-use weekly check-in form for online fitness and nutrition coaches: which metrics to track, the questions to ask, how to review check-ins in batches and reply in a way that keeps clients.',
+  date: '2026-12-29',
+};
+---
+<Article meta={meta} audience="trainer" minutes={7} lang="en">
+  <p class="lead">In online coaching, the weekly check-in replaces everything you would notice in person: how the client moves, how tired they look, whether they are still motivated. A good check-in takes the client five minutes to fill in and you five minutes to review. Here is a template you can copy, plus a simple system for replying.</p>
+
+  <h2>Why weekly, and why on a fixed day</h2>
+  <ul>
+    <li><strong>Weekly is the sweet spot.</strong> Daily is too noisy (weight jumps by 1–3 lb from water alone) and monthly is too slow to catch problems.</li>
+    <li><strong>One fixed day for everyone.</strong> For example, clients submit by Sunday evening and you reply on Monday. You review in one block instead of answering all week.</li>
+    <li><strong>Same questions every week.</strong> Consistent answers let you compare weeks and spot trends rather than reacting to moods.</li>
+  </ul>
+
+  <h2>Part 1. Numbers</h2>
+  <ol>
+    <li><strong>Average weight this week.</strong> Ask clients to weigh daily in the morning, after the bathroom and before food, and send the 7-day average. Averages smooth out water, salt and hormonal swings.</li>
+    <li><strong>Waist measurement</strong> (and hips, chest, thigh every 2–4 weeks). Measurements often move when the scale doesn't.</li>
+    <li><strong>Workouts completed</strong> out of planned, for example 3/4.</li>
+    <li><strong>Average daily steps.</strong></li>
+    <li><strong>Calories and protein</strong>, if the client tracks. If not, an adherence score is enough.</li>
+  </ol>
+
+  <h2>Part 2. Scores from 1 to 10</h2>
+  <ol start="6">
+    <li>Nutrition adherence: how closely did you follow the plan?</li>
+    <li>Energy during the day</li>
+    <li>Sleep quality (plus average hours)</li>
+    <li>Stress level</li>
+    <li>Hunger and cravings</li>
+    <li>Training performance: stronger, same or weaker than last week?</li>
+  </ol>
+  <p>Scores take seconds to fill in and are surprisingly useful: a client whose sleep drops from 7 to 4 while stress climbs is about to stall or quit, long before the scale shows it.</p>
+
+  <h2>Part 3. Open questions</h2>
+  <ol start="12">
+    <li>What was your biggest win this week?</li>
+    <li>What was the hardest part?</li>
+    <li>Any pain, discomfort or injury? Where and during which exercise?</li>
+    <li>Anything coming up next week (travel, events, busy days at work)?</li>
+    <li>Is there anything you want to ask me or change?</li>
+  </ol>
+  <p>Question 15 is underrated. If you know a client has a wedding on Saturday, you can plan around it instead of dealing with guilt on Monday.</p>
+
+  <h2>Part 4. Photos (every 2–4 weeks)</h2>
+  <p>Front, side and back, same light, same clothes, same time of day. Make photos optional and store them privately. Many clients who refuse photos in week one agree in week six, once they trust you.</p>
+
+  <h2>How to review check-ins fast</h2>
+  <p>Batch them. Open all check-ins in one sitting and go through each client in the same order:</p>
+  <ol>
+    <li><strong>Red flags first.</strong> Pain, injury, very low energy, signs of disordered eating. These get a personal reply and, when needed, a referral to a doctor.</li>
+    <li><strong>Trend, not the single week.</strong> Compare the weekly average weight and waist with the last 2–3 weeks.</li>
+    <li><strong>Adherence before changes.</strong> If adherence is 5/10, the plan is not the problem. Don't cut calories for a client who isn't following the current target. Make the plan easier to follow instead.</li>
+    <li><strong>One or two changes, max.</strong> More than that and nothing gets done.</li>
+  </ol>
+
+  <h2>A simple decision table</h2>
+  <table>
+    <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td>Weight and waist going down, adherence high</td><td>Change nothing. Tell the client exactly what is working.</td></tr>
+      <tr><td>No change for 2–3 weeks, adherence high</td><td>Small adjustment: about 100–200 kcal less or 2,000 more daily steps.</td></tr>
+      <tr><td>No change, adherence low</td><td>Find the obstacle (time, hunger, weekends) and simplify the plan.</td></tr>
+      <tr><td>Training performance dropping, sleep poor</td><td>Reduce volume or deficit for a week, focus on sleep.</td></tr>
+      <tr><td>Pain during an exercise</td><td>Swap the exercise, check technique on video, refer out if it persists.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>How to reply so clients stay</h2>
+  <p>A reply of "Great week, keep going!" every week tells the client they don't really need you. A reply that keeps clients has three parts:</p>
+  <ol>
+    <li><strong>Specific praise.</strong> "You hit your protein target 6 days out of 7, and your squat went up 10 lb. That's exactly why your waist is down an inch."</li>
+    <li><strong>One focus for next week.</strong> "This week let's get your steps to 8,000 on workdays. A 15-minute walk after lunch will do it."</li>
+    <li><strong>An answer to their question or struggle.</strong> Show that you read the open answers.</li>
+  </ol>
+  <p>Voice notes or a short video work well here: they take you two minutes and feel far more personal than text. Clients who feel seen renew. For more on retention, see <a href="/en/blog/how-to-coach-clients-online/">how to coach clients online</a>.</p>
+
+  <h2>Late or missed check-ins</h2>
+  <p>A missed check-in is the earliest warning that a client is drifting. Send a short, friendly nudge the next morning: "Hey, I didn't see your check-in. Busy week? Just send the weight and one line on how it went." No guilt, low effort. Two missed check-ins in a row deserve a quick call.</p>
+
+  <h2>Where to keep it all</h2>
+  <p>Google Forms plus a spreadsheet works for a handful of clients. The problem starts at 15–20: answers sit in one place, photos in another and messages in a third, and spotting trends means scrolling. A coaching app shows each client's check-ins next to their program, meal plan and chat, with weight and measurement graphs built in. That's what we're building with Trenuno. It is in beta in Ukraine now, with English coming next.</p>
+</Article>
